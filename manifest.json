@@ -1,13 +1,13 @@
 {
   "name": "تعلم العربية مع المس نسرين",
   "short_name": "المس نسرين",
-  "description": "تطبيق تفاعلي مشرق لتعليم الأطفال الحركات والمدود وأشكال الحروف والشدة واللام الشمسية والقمرية والتنوين والتاء مع المس نسرين.",
+  "description": "تطبيق تفاعلي شامل لجميع مهارات اللغة العربية للأطفال مع المس نسرين ولوحة تحكم متكاملة.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#e0f2fe",
-  "theme_color": "#ff9f1c",
+  "theme_color": "#6366f1",
   "dir": "rtl",
   "lang": "ar",
   "icons": [

@@ -1,24 +1,35 @@
-// تطبيق تعلم العربية مع المس نسرين - الإصدار 4.0
+// تطبيق تعلم العربية مع المس نسرين - الإصدار 5.0 (شامل جميع المهارات + لوحة التحكم)
 (() => {
   'use strict';
 
-  const STORAGE_PROFILES_KEY = 'nisreen_ar_profiles_v4';
-  const STORAGE_ACTIVE_KEY = 'nisreen_ar_active_student_v4';
+  const STORAGE_PROFILES_KEY = 'nisreen_ar_profiles_v5';
+  const STORAGE_ACCOUNTS_KEY = 'nisreen_ar_accounts_v5';
+  const STORAGE_ACTIVE_KEY = 'nisreen_ar_active_session_v5';
+
+  // الحساب الأساسي للمدير (لوحة التحكم)
+  const DEFAULT_ADMIN_USER = 'admin';
+  const DEFAULT_ADMIN_PASS = 'Nisreen84';
+
+  const STAGE_NAMES = {
+    harakat: 'المرحلة 1: الحركات والمدود',
+    shapes: 'المرحلة 2: أشكال الحروف',
+    shaddah: 'المرحلة 3: الشدّة',
+    lam: 'المرحلة 4: الشمسية والقمرية',
+    stage5: 'المرحلة 5: التنوين والتاء',
+    stage6: 'المرحلة 6: القراءة والإملاء والقواعد',
+    board: 'سبورة الحروف'
+  };
 
   const PRAISE_TEMPLATES = [
-    { key: 'praise-1', make: (n) => ({ text: `أحسنت يا ${n}! 🌟`, speech: `أحسنت يا ${n}!` }) },
-    { key: 'praise-2', make: (n) => ({ text: `ممتاز يا ${n}! المس نسرين فخورة بك! 🏆`, speech: `ممتاز يا ${n}! المس نسرين فخورة بك!` }) },
-    { key: 'praise-3', make: (n) => ({ text: `رائع جداً يا ${n}! 🎉`, speech: `رائع جداً يا ${n}!` }) },
-    { key: 'praise-1', make: (n) => ({ text: `ذكي ومبدع يا ${n}! ✨`, speech: `ذكي ومبدع يا ${n}!` }) },
-    { key: 'praise-2', make: (n) => ({ text: `إجابة صحيحة وجميلة يا ${n}! 👏`, speech: `إجابة صحيحة وجميلة يا ${n}!` }) },
-    { key: 'praise-3', make: (n) => ({ text: `بارك الله فيك يا ${n}! ⭐`, speech: `بارك الله فيك يا ${n}!` }) }
+    { key: 'praise-1', make: (n) => ({ text: `أحسنت يا ${n}! 🌟`, speech: `أحسنت يا ${n}` }) },
+    { key: 'praise-2', make: (n) => ({ text: `ممتاز يا ${n}! المس نسرين فخورة بك! 🏆`, speech: `ممتاز يا ${n}، المس نسرين فخورة بك` }) },
+    { key: 'praise-3', make: (n) => ({ text: `رائع جداً يا ${n}! 🎉`, speech: `رائع جداً يا ${n}` }) },
+    { key: 'praise-1', make: (n) => ({ text: `ذكي ومبدع يا ${n}! ✨`, speech: `ذكي ومبدع يا ${n}` }) },
+    { key: 'praise-2', make: (n) => ({ text: `إجابة صحيحة وجميلة يا ${n}! 👏`, speech: `إجابة صحيحة وجميلة يا ${n}` }) },
+    { key: 'praise-3', make: (n) => ({ text: `بارك الله فيك يا ${n}! ⭐`, speech: `بارك الله فيك يا ${n}` }) }
   ];
 
-  const POS_LABELS = {
-    initial: 'أول الكلمة',
-    medial: 'وسط الكلمة',
-    final: 'آخر الكلمة'
-  };
+  const POS_LABELS = { initial: 'أول الكلمة', medial: 'وسط الكلمة', final: 'آخر الكلمة' };
 
   function escapeHtml(str) {
     return String(str)
@@ -29,25 +40,37 @@
       .replace(/'/g, '&#39;');
   }
 
-  function loadProfiles() {
+  function loadJson(key, fallback) {
     try {
-      const raw = localStorage.getItem(STORAGE_PROFILES_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
-      return {};
+      return fallback;
     }
   }
 
-  function saveProfiles(profiles) {
-    try {
-      localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
-    } catch (e) {}
+  function saveJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
 
+  function loadAccounts() {
+    const saved = loadJson(STORAGE_ACCOUNTS_KEY, null);
+    if (Array.isArray(saved) && saved.length > 0) return saved;
+    const initial = [
+      { username: DEFAULT_ADMIN_USER, password: DEFAULT_ADMIN_PASS, displayName: 'المس نسرين', role: 'admin' }
+    ];
+    saveJson(STORAGE_ACCOUNTS_KEY, initial);
+    return initial;
+  }
+
+  const savedSession = loadJson(STORAGE_ACTIVE_KEY, { name: '', username: '', role: 'guest' });
+
   const state = {
-    profiles: loadProfiles(),
-    studentName: localStorage.getItem(STORAGE_ACTIVE_KEY) || '',
+    profiles: loadJson(STORAGE_PROFILES_KEY, {}),
+    accounts: loadAccounts(),
+    studentName: savedSession.name || '',
+    username: savedSession.username || '',
+    role: savedSession.role || 'guest', // 'admin' | 'student' | 'guest'
     activeTab: 'harakat',
     stars: 0,
     streak: 0,
@@ -57,16 +80,13 @@
     shapeLetter: 'all',
     lamFilter: 'all',
     stage5Filter: 'all',
-    currentHarakatList: [],
-    currentHarakatIdx: 0,
-    currentShapeList: [],
-    currentShapeIdx: 0,
-    currentShaddahList: [],
-    currentShaddahIdx: 0,
-    currentLamList: [],
-    currentLamIdx: 0,
-    currentStage5List: [],
-    currentStage5Idx: 0,
+    stage6Filter: 'all',
+    currentHarakatList: [], currentHarakatIdx: 0,
+    currentShapeList: [], currentShapeIdx: 0,
+    currentShaddahList: [], currentShaddahIdx: 0,
+    currentLamList: [], currentLamIdx: 0,
+    currentStage5List: [], currentStage5Idx: 0,
+    currentStage6List: [], currentStage6Idx: 0,
     solvedCurrent: false,
     selectedBoardLetter: LETTERS_DATA[0],
     deferredInstallPrompt: null
@@ -89,6 +109,7 @@
     installBtn: document.getElementById('install-app-btn'),
     changeStudentBtn: document.getElementById('change-student-btn'),
     currentStudentName: document.getElementById('current-student-name'),
+    openAdminBtn: document.getElementById('open-admin-btn'),
     starsCount: document.getElementById('stars-count'),
     streakCount: document.getElementById('streak-count'),
     certBtn: document.getElementById('cert-btn'),
@@ -100,65 +121,80 @@
       shaddah: document.getElementById('section-shaddah'),
       lam: document.getElementById('section-lam'),
       stage5: document.getElementById('section-stage5'),
+      stage6: document.getElementById('section-stage6'),
       board: document.getElementById('section-board')
     },
     hFilterBtns: document.querySelectorAll('[data-hfilter]'),
     hLetterSelect: document.getElementById('harakat-letter-select'),
-    hBadge: document.getElementById('h-badge'),
-    hEmoji: document.getElementById('h-emoji'),
-    hWordBuilder: document.getElementById('h-word-builder'),
-    hOptions: document.getElementById('h-options'),
-    hFeedback: document.getElementById('h-feedback'),
-    hNextBtn: document.getElementById('h-next-btn'),
-    hListenBtn: document.getElementById('h-listen-btn'),
-    hHintBtn: document.getElementById('h-hint-btn'),
+    hBadge: document.getElementById('h-badge'), hEmoji: document.getElementById('h-emoji'),
+    hWordBuilder: document.getElementById('h-word-builder'), hOptions: document.getElementById('h-options'),
+    hFeedback: document.getElementById('h-feedback'), hNextBtn: document.getElementById('h-next-btn'),
+    hListenBtn: document.getElementById('h-listen-btn'), hHintBtn: document.getElementById('h-hint-btn'),
     sFilterBtns: document.querySelectorAll('[data-sfilter]'),
     sLetterSelect: document.getElementById('shapes-letter-select'),
-    sBadge: document.getElementById('s-badge'),
-    sEmoji: document.getElementById('s-emoji'),
-    sWordBuilder: document.getElementById('s-word-builder'),
-    sOptions: document.getElementById('s-options'),
-    sFeedback: document.getElementById('s-feedback'),
-    sNextBtn: document.getElementById('s-next-btn'),
-    sListenBtn: document.getElementById('s-listen-btn'),
-    sHintBtn: document.getElementById('s-hint-btn'),
-    shBadge: document.getElementById('sh-badge'),
-    shEmoji: document.getElementById('sh-emoji'),
-    shWordBuilder: document.getElementById('sh-word-builder'),
-    shOptions: document.getElementById('sh-options'),
-    shFeedback: document.getElementById('sh-feedback'),
-    shNextBtn: document.getElementById('sh-next-btn'),
-    shListenBtn: document.getElementById('sh-listen-btn'),
-    shHintBtn: document.getElementById('sh-hint-btn'),
+    sBadge: document.getElementById('s-badge'), sEmoji: document.getElementById('s-emoji'),
+    sWordBuilder: document.getElementById('s-word-builder'), sOptions: document.getElementById('s-options'),
+    sFeedback: document.getElementById('s-feedback'), sNextBtn: document.getElementById('s-next-btn'),
+    sListenBtn: document.getElementById('s-listen-btn'), sHintBtn: document.getElementById('s-hint-btn'),
+    shBadge: document.getElementById('sh-badge'), shEmoji: document.getElementById('sh-emoji'),
+    shWordBuilder: document.getElementById('sh-word-builder'), shOptions: document.getElementById('sh-options'),
+    shFeedback: document.getElementById('sh-feedback'), shNextBtn: document.getElementById('sh-next-btn'),
+    shListenBtn: document.getElementById('sh-listen-btn'), shHintBtn: document.getElementById('sh-hint-btn'),
     shSpeakLessonBtn: document.getElementById('sh-speak-lesson-btn'),
     lFilterBtns: document.querySelectorAll('[data-lfilter]'),
-    lBadge: document.getElementById('l-badge'),
-    lEmoji: document.getElementById('l-emoji'),
-    lWordBuilder: document.getElementById('l-word-builder'),
-    lOptions: document.getElementById('l-options'),
-    lFeedback: document.getElementById('l-feedback'),
-    lNextBtn: document.getElementById('l-next-btn'),
-    lListenBtn: document.getElementById('l-listen-btn'),
-    lHintBtn: document.getElementById('l-hint-btn'),
+    lBadge: document.getElementById('l-badge'), lEmoji: document.getElementById('l-emoji'),
+    lWordBuilder: document.getElementById('l-word-builder'), lOptions: document.getElementById('l-options'),
+    lFeedback: document.getElementById('l-feedback'), lNextBtn: document.getElementById('l-next-btn'),
+    lListenBtn: document.getElementById('l-listen-btn'), lHintBtn: document.getElementById('l-hint-btn'),
     lSpeakLessonBtn: document.getElementById('l-speak-lesson-btn'),
     s5FilterBtns: document.querySelectorAll('[data-s5filter]'),
-    s5Badge: document.getElementById('s5-badge'),
-    s5Emoji: document.getElementById('s5-emoji'),
-    s5WordBuilder: document.getElementById('s5-word-builder'),
-    s5Options: document.getElementById('s5-options'),
-    s5Feedback: document.getElementById('s5-feedback'),
-    s5NextBtn: document.getElementById('s5-next-btn'),
-    s5ListenBtn: document.getElementById('s5-listen-btn'),
-    s5HintBtn: document.getElementById('s5-hint-btn'),
+    s5Badge: document.getElementById('s5-badge'), s5Emoji: document.getElementById('s5-emoji'),
+    s5WordBuilder: document.getElementById('s5-word-builder'), s5Options: document.getElementById('s5-options'),
+    s5Feedback: document.getElementById('s5-feedback'), s5NextBtn: document.getElementById('s5-next-btn'),
+    s5ListenBtn: document.getElementById('s5-listen-btn'), s5HintBtn: document.getElementById('s5-hint-btn'),
     s5SpeakLessonBtn: document.getElementById('s5-speak-lesson-btn'),
+    s6FilterBtns: document.querySelectorAll('[data-s6filter]'),
+    s6Badge: document.getElementById('s6-badge'), s6Emoji: document.getElementById('s6-emoji'),
+    s6Prompt: document.getElementById('s6-prompt'),
+    s6WordBuilder: document.getElementById('s6-word-builder'), s6Options: document.getElementById('s6-options'),
+    s6Feedback: document.getElementById('s6-feedback'), s6NextBtn: document.getElementById('s6-next-btn'),
+    s6ListenBtn: document.getElementById('s6-listen-btn'), s6HintBtn: document.getElementById('s6-hint-btn'),
     boardGrid: document.getElementById('board-letters-grid'),
     boardDetail: document.getElementById('board-detail'),
-    studentModal: document.getElementById('student-modal'),
+    // Auth Modal
+    authModal: document.getElementById('auth-modal'),
+    authTabQuick: document.getElementById('auth-tab-quick'),
+    authTabLogin: document.getElementById('auth-tab-login'),
+    authQuickPane: document.getElementById('auth-quick-pane'),
+    authLoginPane: document.getElementById('auth-login-pane'),
     studentNameForm: document.getElementById('student-name-form'),
     studentNameInput: document.getElementById('student-name-input'),
     savedStudentsWrap: document.getElementById('saved-students-wrap'),
     savedStudentsList: document.getElementById('saved-students-list'),
-    closeStudentModalBtn: document.getElementById('close-student-modal-btn'),
+    accountLoginForm: document.getElementById('account-login-form'),
+    loginUsername: document.getElementById('login-username'),
+    loginPassword: document.getElementById('login-password'),
+    loginErrorMsg: document.getElementById('login-error-msg'),
+    closeAuthModalBtn: document.getElementById('close-auth-modal-btn'),
+    // Admin Modal
+    adminModal: document.getElementById('admin-modal'),
+    closeAdminBtn: document.getElementById('close-admin-btn'),
+    adminTabBtns: document.querySelectorAll('[data-admintab]'),
+    adminPaneAccounts: document.getElementById('admin-pane-accounts'),
+    adminPaneProgress: document.getElementById('admin-pane-progress'),
+    adminPaneAudio: document.getElementById('admin-pane-audio'),
+    createAccountForm: document.getElementById('create-account-form'),
+    newAccName: document.getElementById('new-acc-name'),
+    newAccUser: document.getElementById('new-acc-user'),
+    newAccPass: document.getElementById('new-acc-pass'),
+    createAccStatus: document.getElementById('create-acc-status'),
+    adminAccountsTbody: document.getElementById('admin-accounts-tbody'),
+    adminProgressTbody: document.getElementById('admin-progress-tbody'),
+    reportCopyStatus: document.getElementById('report-copy-status'),
+    audioDiagSummary: document.getElementById('audio-diag-summary'),
+    testAllAudioBtn: document.getElementById('test-all-audio-btn'),
+    adminAudioTbody: document.getElementById('admin-audio-tbody'),
+    // Cert & iOS
     certModal: document.getElementById('cert-modal'),
     certStudentName: document.getElementById('cert-student-name'),
     certBodyText: document.getElementById('cert-body-text'),
@@ -193,21 +229,25 @@
       activeTab: state.activeTab,
       updatedAt: Date.now()
     };
-    saveProfiles(state.profiles);
-    localStorage.setItem(STORAGE_ACTIVE_KEY, name);
+    saveJson(STORAGE_PROFILES_KEY, state.profiles);
+    saveJson(STORAGE_ACTIVE_KEY, { name, username: state.username, role: state.role });
   }
 
   function updateStatsUI() {
     els.starsCount.textContent = String(state.stars);
     els.streakCount.textContent = String(state.streak);
-    els.currentStudentName.textContent = state.studentName ? state.studentName : 'اختر اسمك';
+    els.currentStudentName.textContent = state.studentName ? state.studentName : 'تسجيل الدخول';
+    // زر لوحة التحكم يظهر فقط للمدير الأساسي (admin)
+    els.openAdminBtn.classList.toggle('hidden', state.role !== 'admin');
     syncActiveProfile();
   }
 
-  function selectStudent(rawName, greet = true) {
-    const clean = String(rawName || '').trim().slice(0, 24);
+  function selectSession(displayName, role, username = '', greet = true) {
+    const clean = String(displayName || '').trim().slice(0, 24);
     if (!clean) return;
     state.studentName = clean;
+    state.role = role;
+    state.username = username;
     const existing = state.profiles[clean];
     if (existing) {
       state.stars = Number(existing.stars || 0);
@@ -220,15 +260,19 @@
       state.streak = 0;
     }
     updateStatsUI();
-    els.studentModal.classList.add('hidden');
+    els.authModal.classList.add('hidden');
     if (greet) {
-      SoundManager.playCustomOrSpeak('welcome', [`أهلاً بك يا ${clean} مع المس نسرين!`]);
+      SoundManager.playCustomOrSpeak('welcome', [`أهلاً بك يا ${clean} في تعلم العربية مع المس نسرين`]);
     }
   }
 
-  function openStudentModal(allowClose) {
+  function openAuthModal(allowClose) {
     els.studentNameInput.value = '';
-    els.closeStudentModalBtn.classList.toggle('hidden', !allowClose);
+    els.loginUsername.value = '';
+    els.loginPassword.value = '';
+    els.loginErrorMsg.classList.add('hidden');
+    els.closeAuthModalBtn.classList.toggle('hidden', !allowClose);
+
     const names = Object.keys(state.profiles);
     if (names.length > 0) {
       els.savedStudentsWrap.classList.remove('hidden');
@@ -241,30 +285,124 @@
         btn.textContent = `👤 ${name} (⭐ ${p.stars || 0})`;
         btn.addEventListener('click', () => {
           SoundManager.playClick();
-          selectStudent(name, true);
+          selectSession(name, 'guest', '', true);
         });
         els.savedStudentsList.appendChild(btn);
       });
     } else {
       els.savedStudentsWrap.classList.add('hidden');
     }
-    els.studentModal.classList.remove('hidden');
-    setTimeout(() => els.studentNameInput.focus(), 60);
+    els.authModal.classList.remove('hidden');
   }
 
+  // ==================== لوحة التحكم للمعلمة (RBAC: admin فقط) ====================
+  function renderAdminPanel() {
+    if (state.role !== 'admin') return;
+
+    // 1. جدول الحسابات
+    els.adminAccountsTbody.replaceChildren();
+    state.accounts.forEach(acc => {
+      const tr = document.createElement('tr');
+      const stars = (state.profiles[acc.displayName] && state.profiles[acc.displayName].stars) || 0;
+      const roleLabel = acc.role === 'admin' ? '👑 مدير أساسي (تحكم كامل)' : '🎓 حساب تدريبات فقط';
+      tr.innerHTML = `
+        <td>${escapeHtml(acc.displayName)}</td>
+        <td><span class="ltr-code">${escapeHtml(acc.username)}</span></td>
+        <td>${roleLabel}</td>
+        <td>⭐ ${stars}</td>
+        <td></td>
+      `;
+      const actionTd = tr.lastElementChild;
+      if (acc.username !== DEFAULT_ADMIN_USER) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'danger-btn';
+        delBtn.textContent = 'حذف';
+        delBtn.addEventListener('click', () => {
+          state.accounts = state.accounts.filter(a => a.username !== acc.username);
+          saveJson(STORAGE_ACCOUNTS_KEY, state.accounts);
+          renderAdminPanel();
+        });
+        actionTd.appendChild(delBtn);
+      } else {
+        actionTd.textContent = 'محمي';
+      }
+      els.adminAccountsTbody.appendChild(tr);
+    });
+
+    // 2. جدول تقارير الطلاب
+    els.adminProgressTbody.replaceChildren();
+    const names = Object.keys(state.profiles);
+    if (names.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td colspan="4">لا يوجد طلاب مسجلون بعد.</td>';
+      els.adminProgressTbody.appendChild(tr);
+    } else {
+      names.forEach(name => {
+        const p = state.profiles[name];
+        const tr = document.createElement('tr');
+        const stageTitle = STAGE_NAMES[p.activeTab] || STAGE_NAMES.harakat;
+        tr.innerHTML = `
+          <td>${escapeHtml(name)}</td>
+          <td>⭐ ${Number(p.stars || 0)}</td>
+          <td>${escapeHtml(stageTitle)}</td>
+          <td></td>
+        `;
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'secondary-btn';
+        copyBtn.textContent = '📋 نسخ تقرير لولي الأمر';
+        copyBtn.addEventListener('click', () => {
+          const msg = `تقرير متابعة من «تعلم العربية مع المس نسرين» 🌸\nالطالب: ${name}\nعدد النجوم الذهبية: ⭐ ${p.stars || 0}\nآخر مرحلة تدريبية: ${stageTitle}\nأحسنت يا ${name}، واصل التقدم! 🏆`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(msg).then(() => {
+              els.reportCopyStatus.textContent = `✅ تم نسخ تقرير الطالب «${name}» بنجاح!`;
+              els.reportCopyStatus.classList.remove('hidden');
+            }).catch(() => {});
+          }
+        });
+        tr.lastElementChild.appendChild(copyBtn);
+        els.adminProgressTbody.appendChild(tr);
+      });
+    }
+
+    // 3. فحص الصوتيات
+    const diag = SoundManager.getDiagnostics();
+    els.audioDiagSummary.textContent = `حالة محرك النطق العربي: ${diag.supported ? '✅ يعمل بنجاح' : '❌ غير مدعوم'} • الصوت النشط: ${diag.voiceName}`;
+    els.adminAudioTbody.replaceChildren();
+    const stagesSummary = [
+      { label: STAGE_NAMES.harakat, count: HARAKAT_EXERCISES.length, sample: 'بَاب' },
+      { label: STAGE_NAMES.shapes, count: ALL_SHAPE_EXERCISES.length, sample: 'شَجَرَة' },
+      { label: STAGE_NAMES.shaddah, count: SHADDAH_EXERCISES.length, sample: 'تُفَّاح' },
+      { label: STAGE_NAMES.lam, count: LAM_EXERCISES.length, sample: 'الشَّمْس' },
+      { label: STAGE_NAMES.stage5, count: STAGE5_EXERCISES.length, sample: 'كِتَابًا' },
+      { label: STAGE_NAMES.stage6, count: STAGE6_EXERCISES.length, sample: 'الْأَسَدُ مَلِكُ الْغَابَةِ' }
+    ];
+    stagesSummary.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(item.label)}</td>
+        <td>${item.count} تمريناً</td>
+        <td>${escapeHtml(item.sample)}</td>
+        <td></td>
+      `;
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'secondary-btn';
+      playBtn.textContent = '🔊 اختبار';
+      playBtn.addEventListener('click', () => SoundManager.speakArabic(item.sample));
+      tr.lastElementChild.appendChild(playBtn);
+      els.adminAudioTbody.appendChild(tr);
+    });
+  }
+
+  // ==================== PWA Install ====================
   function isAppInstalled() {
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true
-    );
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
 
   function updateInstallButtonVisibility() {
-    if (isAppInstalled()) {
-      els.installBtn.classList.add('hidden');
-    } else {
-      els.installBtn.classList.remove('hidden');
-    }
+    els.installBtn.classList.toggle('hidden', isAppInstalled());
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -284,18 +422,15 @@
       state.deferredInstallPrompt.prompt();
       const choice = await state.deferredInstallPrompt.userChoice;
       state.deferredInstallPrompt = null;
-      if (choice && choice.outcome === 'accepted') {
-        els.installBtn.classList.add('hidden');
-      }
+      if (choice && choice.outcome === 'accepted') els.installBtn.classList.add('hidden');
     } else {
       els.iosInstallModal.classList.remove('hidden');
     }
   });
 
-  els.closeIosInstallBtn.addEventListener('click', () => {
-    els.iosInstallModal.classList.add('hidden');
-  });
+  els.closeIosInstallBtn.addEventListener('click', () => els.iosInstallModal.classList.add('hidden'));
 
+  // ==================== شهادة التفوق ====================
   function openCertificateModal() {
     const name = getDisplayName();
     const today = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -313,7 +448,6 @@
     canvas.width = 1200;
     canvas.height = 820;
     const c = canvas.getContext('2d');
-
     c.fillStyle = '#fffbeb';
     c.fillRect(0, 0, canvas.width, canvas.height);
     c.strokeStyle = '#d97706';
@@ -322,38 +456,32 @@
     c.strokeStyle = '#fbbf24';
     c.lineWidth = 6;
     c.strokeRect(52, 52, canvas.width - 104, canvas.height - 104);
-
     c.textAlign = 'center';
     c.fillStyle = '#b45309';
     c.font = 'bold 58px Cairo, Arial, sans-serif';
     c.fillText('🏆 شهادة تفوّق وإبداع 🏆', 600, 155);
-
     c.fillStyle = '#be185d';
     c.font = 'bold 34px Cairo, Arial, sans-serif';
     c.fillText('تعلم العربية مع المس نسرين', 600, 220);
-
     c.fillStyle = '#0369a1';
     c.font = 'bold 68px Cairo, Arial, sans-serif';
     c.fillText(name, 600, 350);
-
     c.fillStyle = '#1e293b';
     c.font = 'bold 34px Cairo, Arial, sans-serif';
     c.fillText('تقديراً لاجتهاده الرائع وتفوّقه في تدريبات اللغة العربية', 600, 445);
-
     c.fillStyle = '#15803d';
     c.font = 'bold 44px Cairo, Arial, sans-serif';
     c.fillText(`⭐ مجموع النجوم الذهبية: ${state.stars} نجمة ⭐`, 600, 535);
-
     c.fillStyle = '#78350f';
     c.font = 'bold 30px Cairo, Arial, sans-serif';
     c.fillText(`المعلمة: المس نسرين 🌸          |          التاريخ: ${today}`, 600, 690);
-
     const link = document.createElement('a');
     link.download = `شهادة-${name}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   }
 
+  // ==================== التشجيع العربي الصوتي والكتابي ====================
   function celebrateCorrect(feedbackEl, detailText, spokenWord) {
     state.stars++;
     state.streak++;
@@ -371,17 +499,17 @@
       SoundManager.playMilestone();
       launchConfetti(120);
       setTimeout(() => {
-        SoundManager.speakSequence([`مبارك يا ${name}! جمعت ${state.stars} نجوم، المس نسرين فخورة بك جداً!`, spokenWord]);
-      }, 380);
-      setTimeout(() => openCertificateModal(), 1800);
+        SoundManager.speakSequence([`مبارك يا ${name}، جمعت ${state.stars} نجوم، المس نسرين فخورة بك جداً`, spokenWord]);
+      }, 360);
+      setTimeout(() => openCertificateModal(), 1900);
     } else if (isStreakMilestone) {
       feedbackEl.className = 'feedback-box milestone';
-      feedbackEl.textContent = `🏆 واو يا ${name}! ${state.streak} إجابات صحيحة متتالية! (${detailText})`;
+      feedbackEl.textContent = `🏆 رائع يا ${name}! ${state.streak} إجابات صحيحة متتالية! (${detailText})`;
       SoundManager.playMilestone();
       launchConfetti(100);
       setTimeout(() => {
-        SoundManager.speakSequence([`رائع يا ${name}! ${state.streak} إجابات صحيحة متتالية!`, spokenWord]);
-      }, 380);
+        SoundManager.speakSequence([`رائع يا ${name}، ${state.streak} إجابات صحيحة متتالية`, spokenWord]);
+      }, 360);
     } else {
       feedbackEl.className = 'feedback-box success';
       feedbackEl.textContent = `${praise.text} (${detailText})`;
@@ -389,7 +517,7 @@
       launchConfetti(70);
       setTimeout(() => {
         SoundManager.playCustomOrSpeak(tpl.key, [praise.speech, spokenWord]);
-      }, 340);
+      }, 320);
     }
   }
 
@@ -411,6 +539,7 @@
     }, 450);
   }
 
+  // ==================== Confetti ====================
   const confettiCanvas = document.getElementById('confetti-canvas');
   const ctx = confettiCanvas.getContext('2d');
   let confettiPieces = [];
@@ -449,11 +578,7 @@
     ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
     confettiPieces = confettiPieces.filter(p => p.life > 0);
     confettiPieces.forEach(p => {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.35;
-      p.rot += p.vrot;
-      p.life--;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.35; p.rot += p.vrot; p.life--;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate((p.rot * Math.PI) / 180);
@@ -461,35 +586,24 @@
       ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
       ctx.restore();
     });
-    if (confettiPieces.length > 0) {
-      requestAnimationFrame(animateConfetti);
-    } else {
-      confettiAnimating = false;
-      ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-    }
+    if (confettiPieces.length > 0) requestAnimationFrame(animateConfetti);
+    else { confettiAnimating = false; ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height); }
   }
 
+  // ==================== Drag & Click ====================
   function attachDragAndClick(tileEl, value, dropSlotEl, onSelect) {
-    let dragging = false;
-    let moved = false;
-    let ghost = null;
-    let startX = 0;
-    let startY = 0;
+    let dragging = false, moved = false, ghost = null, startX = 0, startY = 0;
 
     tileEl.addEventListener('pointerdown', (e) => {
       if (state.solvedCurrent) return;
       e.preventDefault();
-      dragging = true;
-      moved = false;
-      startX = e.clientX;
-      startY = e.clientY;
+      dragging = true; moved = false; startX = e.clientX; startY = e.clientY;
       tileEl.setPointerCapture(e.pointerId);
     });
 
     tileEl.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
-      if (dist > 8 && !moved) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8 && !moved) {
         moved = true;
         ghost = document.createElement('div');
         ghost.className = 'drag-ghost';
@@ -500,13 +614,7 @@
         ghost.style.left = `${e.clientX}px`;
         ghost.style.top = `${e.clientY}px`;
         const rect = dropSlotEl.getBoundingClientRect();
-        const over = (
-          e.clientX >= rect.left - 25 &&
-          e.clientX <= rect.right + 25 &&
-          e.clientY >= rect.top - 25 &&
-          e.clientY <= rect.bottom + 25
-        );
-        dropSlotEl.classList.toggle('drag-over', over);
+        dropSlotEl.classList.toggle('drag-over', e.clientX >= rect.left - 25 && e.clientX <= rect.right + 25 && e.clientY >= rect.top - 25 && e.clientY <= rect.bottom + 25);
       }
     });
 
@@ -514,21 +622,14 @@
       if (!dragging) return;
       dragging = false;
       if (dropSlotEl) dropSlotEl.classList.remove('drag-over');
-      if (ghost) {
-        ghost.remove();
-        ghost = null;
-      }
+      if (ghost) { ghost.remove(); ghost = null; }
       if (!moved) {
         onSelect(value, tileEl);
       } else if (dropSlotEl) {
         const rect = dropSlotEl.getBoundingClientRect();
-        const over = (
-          e.clientX >= rect.left - 30 &&
-          e.clientX <= rect.right + 30 &&
-          e.clientY >= rect.top - 30 &&
-          e.clientY <= rect.bottom + 30
-        );
-        if (over) onSelect(value, tileEl);
+        if (e.clientX >= rect.left - 30 && e.clientX <= rect.right + 30 && e.clientY >= rect.top - 30 && e.clientY <= rect.bottom + 30) {
+          onSelect(value, tileEl);
+        }
       }
     }
 
@@ -539,19 +640,17 @@
   function populateLetterSelects() {
     LETTERS_DATA.forEach(item => {
       const opt1 = document.createElement('option');
-      opt1.value = item.letter;
-      opt1.textContent = `حرف ${item.name} (${item.letter})`;
+      opt1.value = item.letter; opt1.textContent = `حرف ${item.name} (${item.letter})`;
       els.hLetterSelect.appendChild(opt1);
-
       const opt2 = document.createElement('option');
-      opt2.value = item.letter;
-      opt2.textContent = `حرف ${item.name} (${item.letter})`;
+      opt2.value = item.letter; opt2.textContent = `حرف ${item.name} (${item.letter})`;
       els.sLetterSelect.appendChild(opt2);
     });
   }
 
   function switchTab(target) {
     state.activeTab = target;
+    document.body.setAttribute('data-theme', target);
     els.tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === target));
     Object.keys(els.sections).forEach(key => {
       els.sections[key].classList.toggle('hidden', key !== target);
@@ -559,16 +658,11 @@
     syncActiveProfile();
   }
 
+  // ==================== المراحل 1 إلى 6 ====================
   function rebuildHarakatList() {
-    let list = HARAKAT_EXERCISES.filter(ex => {
-      const catOk = state.harakatFilter === 'all' || ex.category === state.harakatFilter;
-      const letOk = state.harakatLetter === 'all' || ex.letter === state.harakatLetter;
-      return catOk && letOk;
-    });
+    let list = HARAKAT_EXERCISES.filter(ex => (state.harakatFilter === 'all' || ex.category === state.harakatFilter) && (state.harakatLetter === 'all' || ex.letter === state.harakatLetter));
     if (list.length === 0) list = [...HARAKAT_EXERCISES];
-    state.currentHarakatList = shuffle(list);
-    state.currentHarakatIdx = 0;
-    renderHarakatExercise();
+    state.currentHarakatList = shuffle(list); state.currentHarakatIdx = 0; renderHarakatExercise();
   }
 
   function renderHarakatExercise() {
@@ -576,70 +670,36 @@
     state.solvedCurrent = false;
     els.hBadge.textContent = `تمرين ${state.currentHarakatIdx + 1} من ${state.currentHarakatList.length} • ${ex.type}`;
     CartoonRenderer.renderInto(els.hEmoji, ex.emoji, ex.word);
-    els.hFeedback.className = 'feedback-box';
-    els.hFeedback.textContent = '';
-    els.hNextBtn.classList.add('hidden');
-
-    els.hWordBuilder.className = 'word-builder';
-    els.hWordBuilder.replaceChildren();
-    if (ex.before) {
-      const spBefore = document.createElement('span');
-      spBefore.textContent = ex.before;
-      els.hWordBuilder.appendChild(spBefore);
-    }
-    const slot = document.createElement('span');
-    slot.className = 'drop-slot';
-    slot.textContent = '؟';
-    els.hWordBuilder.appendChild(slot);
-    if (ex.after) {
-      const spAfter = document.createElement('span');
-      spAfter.textContent = ex.after;
-      els.hWordBuilder.appendChild(spAfter);
-    }
-
+    els.hFeedback.className = 'feedback-box'; els.hFeedback.textContent = ''; els.hNextBtn.classList.add('hidden');
+    els.hWordBuilder.className = 'word-builder'; els.hWordBuilder.replaceChildren();
+    if (ex.before) { const s = document.createElement('span'); s.textContent = ex.before; els.hWordBuilder.appendChild(s); }
+    const slot = document.createElement('span'); slot.className = 'drop-slot'; slot.textContent = '؟'; els.hWordBuilder.appendChild(slot);
+    if (ex.after) { const s = document.createElement('span'); s.textContent = ex.after; els.hWordBuilder.appendChild(s); }
     els.hOptions.replaceChildren();
     shuffle(ex.options).forEach(opt => {
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'drag-tile';
-      tile.textContent = opt;
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'drag-tile'; tile.textContent = opt;
       attachDragAndClick(tile, opt, slot, (chosen, tileRef) => {
         if (state.solvedCurrent) return;
         if (chosen === ex.correct) {
-          state.solvedCurrent = true;
-          els.hWordBuilder.classList.add('solved');
-          const full = document.createElement('span');
-          full.textContent = ex.word;
-          els.hWordBuilder.replaceChildren(full);
-          tileRef.classList.add('used');
-          els.hNextBtn.classList.remove('hidden');
+          state.solvedCurrent = true; els.hWordBuilder.classList.add('solved');
+          const full = document.createElement('span'); full.textContent = ex.word; els.hWordBuilder.replaceChildren(full);
+          tileRef.classList.add('used'); els.hNextBtn.classList.remove('hidden');
           celebrateCorrect(els.hFeedback, `${ex.word} — ${ex.type}`, ex.word);
-        } else {
-          handleWrongAttempt(els.hFeedback, 'استمع للكلمة أو استخدم التلميح', tileRef, slot);
-        }
+        } else handleWrongAttempt(els.hFeedback, 'استمع للكلمة أو استخدم التلميح', tileRef, slot);
       });
       els.hOptions.appendChild(tile);
     });
   }
 
   function rebuildShapeList() {
-    let list = ALL_SHAPE_EXERCISES.filter(ex => {
-      const posOk = state.shapeFilter === 'all' || ex.pos === state.shapeFilter;
-      const letOk = state.shapeLetter === 'all' || ex.letter === state.shapeLetter;
-      return posOk && letOk;
-    });
+    let list = ALL_SHAPE_EXERCISES.filter(ex => (state.shapeFilter === 'all' || ex.pos === state.shapeFilter) && (state.shapeLetter === 'all' || ex.letter === state.shapeLetter));
     if (list.length === 0) list = [...ALL_SHAPE_EXERCISES];
-    state.currentShapeList = shuffle(list);
-    state.currentShapeIdx = 0;
-    renderShapeExercise();
+    state.currentShapeList = shuffle(list); state.currentShapeIdx = 0; renderShapeExercise();
   }
 
   function buildShapeOptions(ex) {
     const set = new Set([ex.forms.isolated, ex.forms.initial, ex.forms.medial, ex.forms.final]);
-    if (ex.nonConnector) {
-      set.add(ex.letter + 'ـ');
-      set.add('ـ' + ex.letter + 'ـ');
-    }
+    if (ex.nonConnector) { set.add(ex.letter + 'ـ'); set.add('ـ' + ex.letter + 'ـ'); }
     return shuffle(Array.from(set));
   }
 
@@ -648,107 +708,50 @@
     state.solvedCurrent = false;
     els.sBadge.textContent = `تمرين ${state.currentShapeIdx + 1} من ${state.currentShapeList.length} • حرف ${ex.letterName} (${POS_LABELS[ex.pos]})`;
     CartoonRenderer.renderInto(els.sEmoji, ex.emoji, ex.word);
-    els.sFeedback.className = 'feedback-box';
-    els.sFeedback.textContent = '';
-    els.sNextBtn.classList.add('hidden');
-
-    els.sWordBuilder.className = 'word-builder';
-    els.sWordBuilder.replaceChildren();
-    if (ex.before) {
-      const spBefore = document.createElement('span');
-      spBefore.textContent = ex.before;
-      els.sWordBuilder.appendChild(spBefore);
-    }
-    const slot = document.createElement('span');
-    slot.className = 'drop-slot';
-    slot.textContent = '؟';
-    els.sWordBuilder.appendChild(slot);
-    if (ex.after) {
-      const spAfter = document.createElement('span');
-      spAfter.textContent = ex.after;
-      els.sWordBuilder.appendChild(spAfter);
-    }
-
+    els.sFeedback.className = 'feedback-box'; els.sFeedback.textContent = ''; els.sNextBtn.classList.add('hidden');
+    els.sWordBuilder.className = 'word-builder'; els.sWordBuilder.replaceChildren();
+    if (ex.before) { const s = document.createElement('span'); s.textContent = ex.before; els.sWordBuilder.appendChild(s); }
+    const slot = document.createElement('span'); slot.className = 'drop-slot'; slot.textContent = '؟'; els.sWordBuilder.appendChild(slot);
+    if (ex.after) { const s = document.createElement('span'); s.textContent = ex.after; els.sWordBuilder.appendChild(s); }
     els.sOptions.replaceChildren();
     buildShapeOptions(ex).forEach(opt => {
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'drag-tile';
-      tile.textContent = opt;
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'drag-tile'; tile.textContent = opt;
       attachDragAndClick(tile, opt, slot, (chosen, tileRef) => {
         if (state.solvedCurrent) return;
         if (chosen === ex.correctForm) {
-          state.solvedCurrent = true;
-          els.sWordBuilder.classList.add('solved');
-          const full = document.createElement('span');
-          full.textContent = ex.word;
-          els.sWordBuilder.replaceChildren(full);
-          tileRef.classList.add('used');
-          els.sNextBtn.classList.remove('hidden');
+          state.solvedCurrent = true; els.sWordBuilder.classList.add('solved');
+          const full = document.createElement('span'); full.textContent = ex.word; els.sWordBuilder.replaceChildren(full);
+          tileRef.classList.add('used'); els.sNextBtn.classList.remove('hidden');
           celebrateCorrect(els.sFeedback, `${ex.word} — ${POS_LABELS[ex.pos]}`, ex.word);
-        } else {
-          const msg = ex.nonConnector
-            ? 'هذا حرف رافس لا يتصل بما بعده'
-            : 'انظر جيداً لمكان الحرف واتصاله';
-          handleWrongAttempt(els.sFeedback, msg, tileRef, slot);
-        }
+        } else handleWrongAttempt(els.sFeedback, ex.nonConnector ? 'هذا حرف رافس لا يتصل بما بعده' : 'انظر لمكان الحرف واتصاله', tileRef, slot);
       });
       els.sOptions.appendChild(tile);
     });
   }
 
-  function rebuildShaddahList() {
-    state.currentShaddahList = shuffle(SHADDAH_EXERCISES);
-    state.currentShaddahIdx = 0;
-    renderShaddahExercise();
-  }
+  function rebuildShaddahList() { state.currentShaddahList = shuffle(SHADDAH_EXERCISES); state.currentShaddahIdx = 0; renderShaddahExercise(); }
 
   function renderShaddahExercise() {
     const ex = state.currentShaddahList[state.currentShaddahIdx];
     state.solvedCurrent = false;
     els.shBadge.textContent = `تمرين ${state.currentShaddahIdx + 1} من ${state.currentShaddahList.length} • الحرف المشدّد (${ex.breakdown})`;
     CartoonRenderer.renderInto(els.shEmoji, ex.emoji, ex.word);
-    els.shFeedback.className = 'feedback-box';
-    els.shFeedback.textContent = '';
-    els.shNextBtn.classList.add('hidden');
-
-    els.shWordBuilder.className = 'word-builder';
-    els.shWordBuilder.replaceChildren();
-    if (ex.before) {
-      const spBefore = document.createElement('span');
-      spBefore.textContent = ex.before;
-      els.shWordBuilder.appendChild(spBefore);
-    }
-    const slot = document.createElement('span');
-    slot.className = 'drop-slot';
-    slot.textContent = '؟';
-    els.shWordBuilder.appendChild(slot);
-    if (ex.after) {
-      const spAfter = document.createElement('span');
-      spAfter.textContent = ex.after;
-      els.shWordBuilder.appendChild(spAfter);
-    }
-
+    els.shFeedback.className = 'feedback-box'; els.shFeedback.textContent = ''; els.shNextBtn.classList.add('hidden');
+    els.shWordBuilder.className = 'word-builder'; els.shWordBuilder.replaceChildren();
+    if (ex.before) { const s = document.createElement('span'); s.textContent = ex.before; els.shWordBuilder.appendChild(s); }
+    const slot = document.createElement('span'); slot.className = 'drop-slot'; slot.textContent = '؟'; els.shWordBuilder.appendChild(slot);
+    if (ex.after) { const s = document.createElement('span'); s.textContent = ex.after; els.shWordBuilder.appendChild(s); }
     els.shOptions.replaceChildren();
     shuffle(ex.options).forEach(opt => {
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'drag-tile';
-      tile.textContent = opt;
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'drag-tile'; tile.textContent = opt;
       attachDragAndClick(tile, opt, slot, (chosen, tileRef) => {
         if (state.solvedCurrent) return;
         if (chosen === ex.correct) {
-          state.solvedCurrent = true;
-          els.shWordBuilder.classList.add('solved');
-          const full = document.createElement('span');
-          full.textContent = ex.word;
-          els.shWordBuilder.replaceChildren(full);
-          tileRef.classList.add('used');
-          els.shNextBtn.classList.remove('hidden');
+          state.solvedCurrent = true; els.shWordBuilder.classList.add('solved');
+          const full = document.createElement('span'); full.textContent = ex.word; els.shWordBuilder.replaceChildren(full);
+          tileRef.classList.add('used'); els.shNextBtn.classList.remove('hidden');
           celebrateCorrect(els.shFeedback, `${ex.word} (${ex.breakdown})`, ex.word);
-        } else {
-          handleWrongAttempt(els.shFeedback, 'أين الحرف الذي عليه شدّة (ـّ)؟', tileRef, slot);
-        }
+        } else handleWrongAttempt(els.shFeedback, 'أين الحرف الذي عليه شدّة (ـّ)؟', tileRef, slot);
       });
       els.shOptions.appendChild(tile);
     });
@@ -757,9 +760,7 @@
   function rebuildLamList() {
     let list = LAM_EXERCISES.filter(ex => state.lamFilter === 'all' || ex.type === state.lamFilter);
     if (list.length === 0) list = [...LAM_EXERCISES];
-    state.currentLamList = shuffle(list);
-    state.currentLamIdx = 0;
-    renderLamExercise();
+    state.currentLamList = shuffle(list); state.currentLamIdx = 0; renderLamExercise();
   }
 
   function renderLamExercise() {
@@ -767,41 +768,19 @@
     state.solvedCurrent = false;
     els.lBadge.textContent = `تمرين ${state.currentLamIdx + 1} من ${state.currentLamList.length} • اختر نوع اللام`;
     CartoonRenderer.renderInto(els.lEmoji, ex.emoji, ex.word);
-    els.lFeedback.className = 'feedback-box';
-    els.lFeedback.textContent = '';
-    els.lNextBtn.classList.add('hidden');
-
+    els.lFeedback.className = 'feedback-box'; els.lFeedback.textContent = ''; els.lNextBtn.classList.add('hidden');
     els.lWordBuilder.className = 'word-builder';
-    const wordSpan = document.createElement('span');
-    wordSpan.textContent = ex.word;
-    els.lWordBuilder.replaceChildren(wordSpan);
-
+    const wordSpan = document.createElement('span'); wordSpan.textContent = ex.word; els.lWordBuilder.replaceChildren(wordSpan);
     els.lOptions.replaceChildren();
-    const choices = [
-      { value: 'shamsiyya', label: '☀️ لام شمسية' },
-      { value: 'qamariyya', label: '🌙 لام قمرية' }
-    ];
-
-    choices.forEach(ch => {
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'drag-tile lam-choice';
-      tile.textContent = ch.label;
+    [{ value: 'shamsiyya', label: '☀️ لام شمسية' }, { value: 'qamariyya', label: '🌙 لام قمرية' }].forEach(ch => {
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'drag-tile lam-choice'; tile.textContent = ch.label;
       attachDragAndClick(tile, ch.value, els.lWordBuilder, (chosen, tileRef) => {
         if (state.solvedCurrent) return;
         if (chosen === ex.type) {
-          state.solvedCurrent = true;
-          els.lWordBuilder.classList.add('solved');
-          tileRef.classList.add('used');
-          els.lNextBtn.classList.remove('hidden');
+          state.solvedCurrent = true; els.lWordBuilder.classList.add('solved'); tileRef.classList.add('used'); els.lNextBtn.classList.remove('hidden');
           const typeAr = ex.type === 'shamsiyya' ? 'لام شمسية ☀️ (تُكتب ولا تُنطق)' : 'لام قمرية 🌙 (تُكتب وتُنطق)';
           celebrateCorrect(els.lFeedback, `${ex.word} — ${typeAr}`, ex.word);
-        } else {
-          const msg = ex.type === 'shamsiyya'
-            ? 'هل نطقنا اللام أم أن الحرف بعدها مشدّد؟'
-            : 'استمع لصوت اللام الساكنة الواضحة (الْـ)';
-          handleWrongAttempt(els.lFeedback, msg, tileRef, els.lWordBuilder);
-        }
+        } else handleWrongAttempt(els.lFeedback, ex.type === 'shamsiyya' ? 'الحرف بعد اللام مشدّد' : 'اللام ساكنة ومنطوقة', tileRef, els.lWordBuilder);
       });
       els.lOptions.appendChild(tile);
     });
@@ -810,9 +789,7 @@
   function rebuildStage5List() {
     let list = STAGE5_EXERCISES.filter(ex => state.stage5Filter === 'all' || ex.subcat === state.stage5Filter);
     if (list.length === 0) list = [...STAGE5_EXERCISES];
-    state.currentStage5List = shuffle(list);
-    state.currentStage5Idx = 0;
-    renderStage5Exercise();
+    state.currentStage5List = shuffle(list); state.currentStage5Idx = 0; renderStage5Exercise();
   }
 
   function renderStage5Exercise() {
@@ -820,64 +797,69 @@
     state.solvedCurrent = false;
     els.s5Badge.textContent = `تمرين ${state.currentStage5Idx + 1} من ${state.currentStage5List.length} • ${ex.type}`;
     CartoonRenderer.renderInto(els.s5Emoji, ex.emoji, ex.word);
-    els.s5Feedback.className = 'feedback-box';
-    els.s5Feedback.textContent = '';
-    els.s5NextBtn.classList.add('hidden');
-
-    els.s5WordBuilder.className = 'word-builder';
-    els.s5WordBuilder.replaceChildren();
-    if (ex.before) {
-      const spBefore = document.createElement('span');
-      spBefore.textContent = ex.before;
-      els.s5WordBuilder.appendChild(spBefore);
-    }
-    const slot = document.createElement('span');
-    slot.className = 'drop-slot';
-    slot.textContent = '؟';
-    els.s5WordBuilder.appendChild(slot);
-    if (ex.after) {
-      const spAfter = document.createElement('span');
-      spAfter.textContent = ex.after;
-      els.s5WordBuilder.appendChild(spAfter);
-    }
-
+    els.s5Feedback.className = 'feedback-box'; els.s5Feedback.textContent = ''; els.s5NextBtn.classList.add('hidden');
+    els.s5WordBuilder.className = 'word-builder'; els.s5WordBuilder.replaceChildren();
+    if (ex.before) { const s = document.createElement('span'); s.textContent = ex.before; els.s5WordBuilder.appendChild(s); }
+    const slot = document.createElement('span'); slot.className = 'drop-slot'; slot.textContent = '؟'; els.s5WordBuilder.appendChild(slot);
+    if (ex.after) { const s = document.createElement('span'); s.textContent = ex.after; els.s5WordBuilder.appendChild(s); }
     els.s5Options.replaceChildren();
     shuffle(ex.options).forEach(opt => {
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'drag-tile';
-      tile.textContent = opt;
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'drag-tile'; tile.textContent = opt;
       attachDragAndClick(tile, opt, slot, (chosen, tileRef) => {
         if (state.solvedCurrent) return;
         if (chosen === ex.correct) {
-          state.solvedCurrent = true;
-          els.s5WordBuilder.classList.add('solved');
-          const full = document.createElement('span');
-          full.textContent = ex.word;
-          els.s5WordBuilder.replaceChildren(full);
-          tileRef.classList.add('used');
-          els.s5NextBtn.classList.remove('hidden');
+          state.solvedCurrent = true; els.s5WordBuilder.classList.add('solved');
+          const full = document.createElement('span'); full.textContent = ex.word; els.s5WordBuilder.replaceChildren(full);
+          tileRef.classList.add('used'); els.s5NextBtn.classList.remove('hidden');
           celebrateCorrect(els.s5Feedback, `${ex.word} — ${ex.type}`, ex.word);
-        } else {
-          handleWrongAttempt(els.s5Feedback, 'استمع جيداً للكلمة أو اضغط على التلميح', tileRef, slot);
-        }
+        } else handleWrongAttempt(els.s5Feedback, 'استمع جيداً للكلمة أو اضغط على التلميح', tileRef, slot);
       });
       els.s5Options.appendChild(tile);
+    });
+  }
+
+  function rebuildStage6List() {
+    let list = STAGE6_EXERCISES.filter(ex => state.stage6Filter === 'all' || ex.skill === state.stage6Filter);
+    if (list.length === 0) list = [...STAGE6_EXERCISES];
+    state.currentStage6List = shuffle(list); state.currentStage6Idx = 0; renderStage6Exercise();
+  }
+
+  function renderStage6Exercise() {
+    const ex = state.currentStage6List[state.currentStage6Idx];
+    state.solvedCurrent = false;
+    els.s6Badge.textContent = `تمرين ${state.currentStage6Idx + 1} من ${state.currentStage6List.length} • ${ex.type}`;
+    CartoonRenderer.renderInto(els.s6Emoji, ex.emoji, ex.word);
+    els.s6Prompt.textContent = ex.prompt;
+    els.s6Feedback.className = 'feedback-box'; els.s6Feedback.textContent = ''; els.s6NextBtn.classList.add('hidden');
+    els.s6WordBuilder.className = 'word-builder sentence-mode';
+    const span = document.createElement('span');
+    span.textContent = ex.skill === 'dictation' ? '🎧 اضغط «استمع» ثم اختر الكتابة الصحيحة' : ex.word;
+    els.s6WordBuilder.replaceChildren(span);
+
+    els.s6Options.replaceChildren();
+    shuffle(ex.options).forEach(opt => {
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'drag-tile skill-choice'; tile.textContent = opt;
+      attachDragAndClick(tile, opt, els.s6WordBuilder, (chosen, tileRef) => {
+        if (state.solvedCurrent) return;
+        if (chosen === ex.correct) {
+          state.solvedCurrent = true; els.s6WordBuilder.classList.add('solved');
+          const full = document.createElement('span'); full.textContent = ex.word; els.s6WordBuilder.replaceChildren(full);
+          tileRef.classList.add('used'); els.s6NextBtn.classList.remove('hidden');
+          celebrateCorrect(els.s6Feedback, `${ex.word}`, ex.word);
+        } else handleWrongAttempt(els.s6Feedback, 'استمع للسؤال أو اضغط على التلميح', tileRef, els.s6WordBuilder);
+      });
+      els.s6Options.appendChild(tile);
     });
   }
 
   function renderBoard() {
     els.boardGrid.replaceChildren();
     LETTERS_DATA.forEach(item => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
+      const btn = document.createElement('button'); btn.type = 'button';
       btn.className = 'letter-chip' + (state.selectedBoardLetter.id === item.id ? ' active' : '');
       btn.textContent = item.letter;
       btn.addEventListener('click', () => {
-        SoundManager.playClick();
-        state.selectedBoardLetter = item;
-        renderBoard();
-        SoundManager.speakArabic(`حرف ${item.name}`);
+        SoundManager.playClick(); state.selectedBoardLetter = item; renderBoard(); SoundManager.speakArabic(`حرف ${item.name}`);
       });
       els.boardGrid.appendChild(btn);
     });
@@ -915,41 +897,31 @@
 
     const soundsEl = document.getElementById('board-sounds');
     sounds.forEach(s => {
-      const card = document.createElement('button');
-      card.type = 'button';
+      const card = document.createElement('button'); card.type = 'button';
       card.className = 'sound-card' + (s.isMadd ? ' madd' : '');
-      const big = document.createElement('div');
-      big.className = 'big-sound';
-      big.textContent = s.text;
-      const lbl = document.createElement('div');
-      lbl.className = 'sound-label';
-      lbl.textContent = s.label;
+      const big = document.createElement('div'); big.className = 'big-sound'; big.textContent = s.text;
+      const lbl = document.createElement('div'); lbl.className = 'sound-label'; lbl.textContent = s.label;
       card.append(big, lbl);
-      card.addEventListener('click', () => {
-        SoundManager.playClick();
-        SoundManager.speakArabic(s.text);
-      });
+      card.addEventListener('click', () => { SoundManager.playClick(); SoundManager.speakArabic(s.text); });
       soundsEl.appendChild(card);
     });
   }
 
-  els.tabBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      SoundManager.playClick();
-      switchTab(btn.dataset.tab);
-    });
+  // ==================== ربط الأحداث ====================
+  els.tabBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); switchTab(btn.dataset.tab); }));
+  document.querySelectorAll('[data-speak]').forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); SoundManager.speakArabic(btn.dataset.speak); }));
+
+  els.changeStudentBtn.addEventListener('click', () => { SoundManager.playClick(); openAuthModal(Boolean(state.studentName)); });
+  els.closeAuthModalBtn.addEventListener('click', () => els.authModal.classList.add('hidden'));
+
+  els.authTabQuick.addEventListener('click', () => {
+    els.authTabQuick.classList.add('active'); els.authTabLogin.classList.remove('active');
+    els.authQuickPane.classList.remove('hidden'); els.authLoginPane.classList.add('hidden');
   });
 
-  document.querySelectorAll('[data-speak]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      SoundManager.playClick();
-      SoundManager.speakArabic(btn.dataset.speak);
-    });
-  });
-
-  els.changeStudentBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    openStudentModal(Boolean(state.studentName));
+  els.authTabLogin.addEventListener('click', () => {
+    els.authTabLogin.classList.add('active'); els.authTabQuick.classList.remove('active');
+    els.authLoginPane.classList.remove('hidden'); els.authQuickPane.classList.add('hidden');
   });
 
   els.studentNameForm.addEventListener('submit', (e) => {
@@ -957,135 +929,110 @@
     const val = els.studentNameInput.value.trim();
     if (!val) return;
     SoundManager.playClick();
-    selectStudent(val, true);
+    selectSession(val, 'guest', '', true);
   });
 
-  els.closeStudentModalBtn.addEventListener('click', () => {
-    els.studentModal.classList.add('hidden');
+  els.accountLoginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const u = els.loginUsername.value.trim();
+    const p = els.loginPassword.value;
+    const found = state.accounts.find(a => a.username === u && a.password === p);
+    if (!found) {
+      els.loginErrorMsg.textContent = '❌ اسم المستخدم أو كلمة المرور غير صحيحة';
+      els.loginErrorMsg.classList.remove('hidden');
+      SoundManager.playError();
+      return;
+    }
+    els.loginErrorMsg.classList.add('hidden');
+    SoundManager.playSuccess();
+    selectSession(found.displayName, found.role, found.username, true);
   });
 
-  els.certBtn.addEventListener('click', () => {
+  els.openAdminBtn.addEventListener('click', () => {
+    if (state.role !== 'admin') return;
     SoundManager.playClick();
-    openCertificateModal();
+    renderAdminPanel();
+    els.adminModal.classList.remove('hidden');
   });
 
-  els.downloadCertBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    downloadCertificatePng();
-  });
+  els.closeAdminBtn.addEventListener('click', () => els.adminModal.classList.add('hidden'));
 
-  els.printCertBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    window.print();
-  });
-
-  els.closeCertBtn.addEventListener('click', () => {
-    els.certModal.classList.add('hidden');
-  });
-
-  els.hFilterBtns.forEach(btn => {
+  els.adminTabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      SoundManager.playClick();
-      state.harakatFilter = btn.dataset.hfilter;
-      els.hFilterBtns.forEach(b => b.classList.toggle('active', b === btn));
-      rebuildHarakatList();
+      const target = btn.dataset.admintab;
+      els.adminTabBtns.forEach(b => b.classList.toggle('active', b === btn));
+      els.adminPaneAccounts.classList.toggle('hidden', target !== 'accounts');
+      els.adminPaneProgress.classList.toggle('hidden', target !== 'progress');
+      els.adminPaneAudio.classList.toggle('hidden', target !== 'audio');
     });
   });
-  els.hLetterSelect.addEventListener('change', () => {
-    state.harakatLetter = els.hLetterSelect.value;
-    rebuildHarakatList();
+
+  els.createAccountForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (state.role !== 'admin') return;
+    const displayName = els.newAccName.value.trim();
+    const username = els.newAccUser.value.trim();
+    const password = els.newAccPass.value;
+    if (!displayName || !username || !password) return;
+    if (state.accounts.some(a => a.username.toLowerCase() === username.toLowerCase())) {
+      els.createAccStatus.textContent = '⚠️ اسم المستخدم مستخدم بالفعل، اختر اسماً آخر.';
+      els.createAccStatus.classList.remove('hidden');
+      return;
+    }
+    state.accounts.push({ username, password, displayName, role: 'student' });
+    saveJson(STORAGE_ACCOUNTS_KEY, state.accounts);
+    els.newAccName.value = ''; els.newAccUser.value = ''; els.newAccPass.value = '';
+    els.createAccStatus.textContent = `✅ تم إنشاء حساب التدريبات للطالب «${displayName}» بنجاح!`;
+    els.createAccStatus.classList.remove('hidden');
+    renderAdminPanel();
   });
-  els.hNextBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    state.currentHarakatIdx = (state.currentHarakatIdx + 1) % state.currentHarakatList.length;
-    renderHarakatExercise();
+
+  els.testAllAudioBtn.addEventListener('click', () => {
+    SoundManager.speakSequence(['أهلاً بكم مع المس نسرين', 'بَاب', 'شَجَرَة', 'تُفَّاح', 'الشَّمْس', 'كِتَابًا']);
   });
+
+  els.certBtn.addEventListener('click', () => { SoundManager.playClick(); openCertificateModal(); });
+  els.downloadCertBtn.addEventListener('click', () => { SoundManager.playClick(); downloadCertificatePng(); });
+  els.printCertBtn.addEventListener('click', () => { SoundManager.playClick(); window.print(); });
+  els.closeCertBtn.addEventListener('click', () => els.certModal.classList.add('hidden'));
+
+  // أحداث المراحل
+  els.hFilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.harakatFilter = btn.dataset.hfilter; els.hFilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildHarakatList(); }));
+  els.hLetterSelect.addEventListener('change', () => { state.harakatLetter = els.hLetterSelect.value; rebuildHarakatList(); });
+  els.hNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentHarakatIdx = (state.currentHarakatIdx + 1) % state.currentHarakatList.length; renderHarakatExercise(); });
   els.hListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentHarakatList[state.currentHarakatIdx].word));
-  els.hHintBtn.addEventListener('click', () => {
-    els.hFeedback.className = 'feedback-box hint';
-    els.hFeedback.textContent = `💡 تلميح: ${state.currentHarakatList[state.currentHarakatIdx].hint}`;
-  });
+  els.hHintBtn.addEventListener('click', () => { els.hFeedback.className = 'feedback-box hint'; els.hFeedback.textContent = `💡 تلميح: ${state.currentHarakatList[state.currentHarakatIdx].hint}`; });
 
-  els.sFilterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      SoundManager.playClick();
-      state.shapeFilter = btn.dataset.sfilter;
-      els.sFilterBtns.forEach(b => b.classList.toggle('active', b === btn));
-      rebuildShapeList();
-    });
-  });
-  els.sLetterSelect.addEventListener('change', () => {
-    state.shapeLetter = els.sLetterSelect.value;
-    rebuildShapeList();
-  });
-  els.sNextBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    state.currentShapeIdx = (state.currentShapeIdx + 1) % state.currentShapeList.length;
-    renderShapeExercise();
-  });
+  els.sFilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.shapeFilter = btn.dataset.sfilter; els.sFilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildShapeList(); }));
+  els.sLetterSelect.addEventListener('change', () => { state.shapeLetter = els.sLetterSelect.value; rebuildShapeList(); });
+  els.sNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentShapeIdx = (state.currentShapeIdx + 1) % state.currentShapeList.length; renderShapeExercise(); });
   els.sListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentShapeList[state.currentShapeIdx].word));
-  els.sHintBtn.addEventListener('click', () => {
-    els.sFeedback.className = 'feedback-box hint';
-    els.sFeedback.textContent = `💡 تلميح: ${state.currentShapeList[state.currentShapeIdx].hint}`;
-  });
+  els.sHintBtn.addEventListener('click', () => { els.sFeedback.className = 'feedback-box hint'; els.sFeedback.textContent = `💡 تلميح: ${state.currentShapeList[state.currentShapeIdx].hint}`; });
 
-  els.shNextBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    state.currentShaddahIdx = (state.currentShaddahIdx + 1) % state.currentShaddahList.length;
-    renderShaddahExercise();
-  });
+  els.shNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentShaddahIdx = (state.currentShaddahIdx + 1) % state.currentShaddahList.length; renderShaddahExercise(); });
   els.shListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentShaddahList[state.currentShaddahIdx].word));
-  els.shHintBtn.addEventListener('click', () => {
-    els.shFeedback.className = 'feedback-box hint';
-    els.shFeedback.textContent = `💡 تلميح: ${state.currentShaddahList[state.currentShaddahIdx].hint}`;
-  });
-  els.shSpeakLessonBtn.addEventListener('click', () => {
-    SoundManager.speakArabic('الشدة تعني أن الحرف مكرر مرتين، الأول ساكن والثاني متحرك، فندمجهما معاً ونشد عليه في النطق، مثل قِطَّة وتُفَّاح');
-  });
+  els.shHintBtn.addEventListener('click', () => { els.shFeedback.className = 'feedback-box hint'; els.shFeedback.textContent = `💡 تلميح: ${state.currentShaddahList[state.currentShaddahIdx].hint}`; });
+  els.shSpeakLessonBtn.addEventListener('click', () => SoundManager.speakArabic('الشدة تعني أن الحرف مكرر مرتين، الأول ساكن والثاني متحرك، فندمجهما معاً ونشد عليه في النطق، مثل قِطَّة وتُفَّاح'));
 
-  els.lFilterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      SoundManager.playClick();
-      state.lamFilter = btn.dataset.lfilter;
-      els.lFilterBtns.forEach(b => b.classList.toggle('active', b === btn));
-      rebuildLamList();
-    });
-  });
-  els.lNextBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    state.currentLamIdx = (state.currentLamIdx + 1) % state.currentLamList.length;
-    renderLamExercise();
-  });
+  els.lFilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.lamFilter = btn.dataset.lfilter; els.lFilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildLamList(); }));
+  els.lNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentLamIdx = (state.currentLamIdx + 1) % state.currentLamList.length; renderLamExercise(); });
   els.lListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentLamList[state.currentLamIdx].word));
-  els.lHintBtn.addEventListener('click', () => {
-    els.lFeedback.className = 'feedback-box hint';
-    els.lFeedback.textContent = `💡 تلميح: ${state.currentLamList[state.currentLamIdx].hint}`;
-  });
-  els.lSpeakLessonBtn.addEventListener('click', () => {
-    SoundManager.speakArabic('اللام الشمسية تُكتب ولا تُنطق والحرف بعدها مشدد مثل الشَّمس. واللام القمرية تُكتب وتُنطق وعليها سكون مثل الْقمر');
-  });
+  els.lHintBtn.addEventListener('click', () => { els.lFeedback.className = 'feedback-box hint'; els.lFeedback.textContent = `💡 تلميح: ${state.currentLamList[state.currentLamIdx].hint}`; });
+  els.lSpeakLessonBtn.addEventListener('click', () => SoundManager.speakArabic('اللام الشمسية تُكتب ولا تُنطق والحرف بعدها مشدد مثل الشَّمس. واللام القمرية تُكتب وتُنطق وعليها سكون مثل الْقمر'));
 
-  els.s5FilterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      SoundManager.playClick();
-      state.stage5Filter = btn.dataset.s5filter;
-      els.s5FilterBtns.forEach(b => b.classList.toggle('active', b === btn));
-      rebuildStage5List();
-    });
-  });
-  els.s5NextBtn.addEventListener('click', () => {
-    SoundManager.playClick();
-    state.currentStage5Idx = (state.currentStage5Idx + 1) % state.currentStage5List.length;
-    renderStage5Exercise();
-  });
+  els.s5FilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.stage5Filter = btn.dataset.s5filter; els.s5FilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildStage5List(); }));
+  els.s5NextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentStage5Idx = (state.currentStage5Idx + 1) % state.currentStage5List.length; renderStage5Exercise(); });
   els.s5ListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentStage5List[state.currentStage5Idx].word));
-  els.s5HintBtn.addEventListener('click', () => {
-    els.s5Feedback.className = 'feedback-box hint';
-    els.s5Feedback.textContent = `💡 تلميح: ${state.currentStage5List[state.currentStage5Idx].hint}`;
+  els.s5HintBtn.addEventListener('click', () => { els.s5Feedback.className = 'feedback-box hint'; els.s5Feedback.textContent = `💡 تلميح: ${state.currentStage5List[state.currentStage5Idx].hint}`; });
+  els.s5SpeakLessonBtn.addEventListener('click', () => SoundManager.speakArabic('التنوين نون ساكنة ننطقها في آخر الاسم ولا نكتبها، مثل كتاباً وقلمٌ وبيتٍ. والتاء المربوطة ننطقها هاء عند الوقف وتاء عند الحركة مثل شجرة'));
+
+  els.s6FilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.stage6Filter = btn.dataset.s6filter; els.s6FilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildStage6List(); }));
+  els.s6NextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentStage6Idx = (state.currentStage6Idx + 1) % state.currentStage6List.length; renderStage6Exercise(); });
+  els.s6ListenBtn.addEventListener('click', () => {
+    const ex = state.currentStage6List[state.currentStage6Idx];
+    SoundManager.speakArabic(ex.word);
   });
-  els.s5SpeakLessonBtn.addEventListener('click', () => {
-    SoundManager.speakArabic('التنوين نون ساكنة ننطقها في آخر الاسم ولا نكتبها، مثل كتاباً وقلمٌ وبيتٍ. والتاء المربوطة ننطقها هاء عند الوقف وتاء عند الحركة مثل شجرة، أما التاء المفتوحة فننطقها تاء دائماً مثل بيت، والهاء ننطقها هاء دائماً مثل وجه');
-  });
+  els.s6HintBtn.addEventListener('click', () => { els.s6Feedback.className = 'feedback-box hint'; els.s6Feedback.textContent = `💡 تلميح: ${state.currentStage6List[state.currentStage6Idx].hint}`; });
 
   els.soundBtn.addEventListener('click', () => {
     const on = SoundManager.toggle();
@@ -1095,7 +1042,7 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=4.0').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=5.0').catch(() => {});
     });
   }
 
@@ -1106,12 +1053,13 @@
   rebuildShaddahList();
   rebuildLamList();
   rebuildStage5List();
+  rebuildStage6List();
   renderBoard();
 
-  if (state.studentName && state.profiles[state.studentName]) {
-    selectStudent(state.studentName, false);
+  if (state.studentName) {
+    selectSession(state.studentName, state.role, state.username, false);
   } else {
     updateStatsUI();
-    openStudentModal(false);
+    openAuthModal(false);
   }
 })();

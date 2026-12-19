@@ -1,10 +1,29 @@
-// إدارة الأصوات والنطق العربي التشجيعي ودعم تسجيلات المس نسرين (الإصدار 4.0)
+// محرك الصوتيات والنطق العربي المحسّن - الإصدار 5.0 (يعالج مشكلة عدم نطق بعض الكلمات)
 const SoundManager = (() => {
   'use strict';
   let enabled = true;
   let audioCtx = null;
   let activeAudio = null;
+  let cachedVoices = [];
+  let utteranceQueue = []; // منع جامع القمامة من إيقاف النطق
+  let speakTimer = null;
   const customAudioAvailable = {};
+
+  function refreshVoices() {
+    if ('speechSynthesis' in window) {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length > 0) cachedVoices = list;
+    }
+  }
+
+  if ('speechSynthesis' in window) {
+    refreshVoices();
+    if (typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+    } else {
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+  }
 
   function getCtx() {
     if (!audioCtx) {
@@ -12,12 +31,16 @@ const SoundManager = (() => {
       if (AudioContext) audioCtx = new AudioContext();
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   }
 
   function stopAllSpeech() {
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
     if (activeAudio) {
       try {
         activeAudio.pause();
@@ -25,6 +48,7 @@ const SoundManager = (() => {
       } catch (e) {}
       activeAudio = null;
     }
+    utteranceQueue = [];
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
@@ -70,40 +94,60 @@ const SoundManager = (() => {
     playTone(620, 0.05, 'sine', 0, 0.09);
   }
 
-  function getArabicVoice() {
-    if (!('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices() || [];
-    return voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) || null;
+  function cleanArabicForTTS(text) {
+    // إزالة التطويل (ـ) والرموز التعبيرية التي قد تربك محرك النطق في بعض الهواتف
+    return String(text || '')
+      .replace(/\u0640/g, '')
+      .replace(/[^\u0600-\u06FF0-9\s،؟!.]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
-  function speakArabic(text) {
-    if (!enabled || !('speechSynthesis' in window) || !text) return;
-    stopAllSpeech();
-    try {
-      const utter = new SpeechSynthesisUtterance(String(text));
-      utter.lang = 'ar-SA';
-      utter.rate = 0.88;
-      utter.pitch = 1.08;
-      const arVoice = getArabicVoice();
-      if (arVoice) utter.voice = arVoice;
-      window.speechSynthesis.speak(utter);
-    } catch (e) {}
+  function getArabicVoice() {
+    refreshVoices();
+    const list = cachedVoices.length ? cachedVoices : (('speechSynthesis' in window && window.speechSynthesis.getVoices()) || []);
+    return (
+      list.find(v => v.lang && v.lang.toLowerCase() === 'ar-sa') ||
+      list.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
+      null
+    );
   }
 
   function speakSequence(phrases) {
-    if (!enabled || !('speechSynthesis' in window) || !Array.isArray(phrases) || phrases.length === 0) return;
+    if (!enabled || !('speechSynthesis' in window) || !Array.isArray(phrases)) return;
+    const cleaned = phrases.map(cleanArabicForTTS).filter(Boolean);
+    if (cleaned.length === 0) return;
+
     stopAllSpeech();
-    try {
-      const arVoice = getArabicVoice();
-      phrases.filter(Boolean).forEach((phrase, idx) => {
-        const utter = new SpeechSynthesisUtterance(String(phrase));
-        utter.lang = 'ar-SA';
-        utter.rate = idx === 0 ? 0.94 : 0.82;
-        utter.pitch = idx === 0 ? 1.12 : 1.02;
-        if (arVoice) utter.voice = arVoice;
-        window.speechSynthesis.speak(utter);
-      });
-    } catch (e) {}
+    // تأخير 70ms بعد cancel() يحل مشكلة صمت بعض الكلمات على Chrome وAndroid وSafari
+    speakTimer = setTimeout(() => {
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        const arVoice = getArabicVoice();
+        cleaned.forEach((phrase, idx) => {
+          const utter = new SpeechSynthesisUtterance(phrase);
+          utter.lang = arVoice ? arVoice.lang : 'ar-SA';
+          utter.rate = idx === 0 && cleaned.length > 1 ? 0.92 : 0.82;
+          utter.pitch = idx === 0 && cleaned.length > 1 ? 1.1 : 1.02;
+          utter.volume = 1;
+          if (arVoice) utter.voice = arVoice;
+          utter.onend = () => {
+            utteranceQueue = utteranceQueue.filter(u => u !== utter);
+          };
+          utter.onerror = () => {
+            utteranceQueue = utteranceQueue.filter(u => u !== utter);
+          };
+          utteranceQueue.push(utter);
+          window.speechSynthesis.speak(utter);
+        });
+      } catch (e) {}
+    }, 70);
+  }
+
+  function speakArabic(text) {
+    speakSequence([text]);
   }
 
   function playCustomOrSpeak(fileKey, fallbackPhrases) {
@@ -135,6 +179,16 @@ const SoundManager = (() => {
     });
   }
 
+  function getDiagnostics() {
+    const supported = 'speechSynthesis' in window;
+    const arVoice = getArabicVoice();
+    return {
+      supported,
+      voiceName: arVoice ? `${arVoice.name} (${arVoice.lang})` : 'الصوت الافتراضي للنظام (ar-SA)',
+      enabled
+    };
+  }
+
   function toggle() {
     enabled = !enabled;
     if (!enabled) stopAllSpeech();
@@ -154,6 +208,7 @@ const SoundManager = (() => {
     speakSequence,
     playCustomOrSpeak,
     stopAllSpeech,
+    getDiagnostics,
     toggle,
     isEnabled
   };
