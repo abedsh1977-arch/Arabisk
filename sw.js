@@ -1,15 +1,19 @@
-const CACHE_NAME = 'arabisk-v3.0';
+const CACHE_NAME = 'arabisk-v4.0';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=3.0',
-  './js/data-letters.js?v=3.0',
-  './js/data-harakat.js?v=3.0',
-  './js/data-stages.js?v=3.0',
-  './js/cartoons.js?v=3.0',
-  './js/sound.js?v=3.0',
-  './js/app.js?v=3.0'
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
+  './css/style.css?v=4.0',
+  './js/data-letters.js?v=4.0',
+  './js/data-harakat.js?v=4.0',
+  './js/data-stages.js?v=4.0',
+  './js/data-stage5.js?v=4.0',
+  './js/cartoons.js?v=4.0',
+  './js/sound.js?v=4.0',
+  './js/app.js?v=4.0'
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,6 +33,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || req.headers.has('range')) return;
+  if (req.url.includes('/audio/') || /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(req.url)) return;
   event.respondWith(
     caches.match(req).then((cached) => cached || fetch(req))
   );

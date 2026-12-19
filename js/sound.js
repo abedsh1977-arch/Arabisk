@@ -1,8 +1,10 @@
-// إدارة الأصوات والنطق العربي التشجيعي (الإصدار 3.0)
+// إدارة الأصوات والنطق العربي التشجيعي ودعم تسجيلات المس نسرين (الإصدار 4.0)
 const SoundManager = (() => {
   'use strict';
   let enabled = true;
   let audioCtx = null;
+  let activeAudio = null;
+  const customAudioAvailable = {};
 
   function getCtx() {
     if (!audioCtx) {
@@ -13,6 +15,19 @@ const SoundManager = (() => {
       audioCtx.resume();
     }
     return audioCtx;
+  }
+
+  function stopAllSpeech() {
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+      } catch (e) {}
+      activeAudio = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
   }
 
   function playTone(freq, duration, type = 'sine', startTimeOffset = 0, volume = 0.18) {
@@ -47,8 +62,8 @@ const SoundManager = (() => {
   }
 
   function playError() {
-    playTone(260, 0.16, 'sine', 0, 0.16);
-    playTone(215, 0.22, 'sine', 0.14, 0.16);
+    playTone(260, 0.16, 'sine', 0, 0.18);
+    playTone(210, 0.24, 'sine', 0.15, 0.18);
   }
 
   function playClick() {
@@ -63,8 +78,8 @@ const SoundManager = (() => {
 
   function speakArabic(text) {
     if (!enabled || !('speechSynthesis' in window) || !text) return;
+    stopAllSpeech();
     try {
-      window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(String(text));
       utter.lang = 'ar-SA';
       utter.rate = 0.88;
@@ -72,34 +87,57 @@ const SoundManager = (() => {
       const arVoice = getArabicVoice();
       if (arVoice) utter.voice = arVoice;
       window.speechSynthesis.speak(utter);
-    } catch (e) {
-      // تجاهل الأخطاء على المتصفحات غير الداعمة
-    }
+    } catch (e) {}
   }
 
   function speakSequence(phrases) {
     if (!enabled || !('speechSynthesis' in window) || !Array.isArray(phrases) || phrases.length === 0) return;
+    stopAllSpeech();
     try {
-      window.speechSynthesis.cancel();
       const arVoice = getArabicVoice();
       phrases.filter(Boolean).forEach((phrase, idx) => {
         const utter = new SpeechSynthesisUtterance(String(phrase));
         utter.lang = 'ar-SA';
-        utter.rate = idx === 0 ? 0.95 : 0.82;
+        utter.rate = idx === 0 ? 0.94 : 0.82;
         utter.pitch = idx === 0 ? 1.12 : 1.02;
         if (arVoice) utter.voice = arVoice;
         window.speechSynthesis.speak(utter);
       });
-    } catch (e) {
-      // تجاهل الأخطاء
+    } catch (e) {}
+  }
+
+  function playCustomOrSpeak(fileKey, fallbackPhrases) {
+    if (!enabled) return;
+    const src = `audio/${fileKey}.mp3`;
+    if (customAudioAvailable[fileKey] === false) {
+      speakSequence(fallbackPhrases);
+      return;
     }
+    stopAllSpeech();
+    const audio = new Audio(src);
+    audio.preload = 'none';
+    activeAudio = audio;
+    audio.addEventListener('ended', () => {
+      customAudioAvailable[fileKey] = true;
+      if (fallbackPhrases.length > 1) {
+        speakArabic(fallbackPhrases[fallbackPhrases.length - 1]);
+      }
+    }, { once: true });
+    audio.addEventListener('error', () => {
+      customAudioAvailable[fileKey] = false;
+      activeAudio = null;
+      speakSequence(fallbackPhrases);
+    }, { once: true });
+    audio.play().catch(() => {
+      customAudioAvailable[fileKey] = false;
+      activeAudio = null;
+      speakSequence(fallbackPhrases);
+    });
   }
 
   function toggle() {
     enabled = !enabled;
-    if (!enabled && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch (e) {}
-    }
+    if (!enabled) stopAllSpeech();
     return enabled;
   }
 
@@ -107,5 +145,16 @@ const SoundManager = (() => {
     return enabled;
   }
 
-  return { playSuccess, playMilestone, playError, playClick, speakArabic, speakSequence, toggle, isEnabled };
+  return {
+    playSuccess,
+    playMilestone,
+    playError,
+    playClick,
+    speakArabic,
+    speakSequence,
+    playCustomOrSpeak,
+    stopAllSpeech,
+    toggle,
+    isEnabled
+  };
 })();

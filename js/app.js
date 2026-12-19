@@ -1,17 +1,18 @@
-// التطبيق التفاعلي لتعليم اللغة العربية مع المس نسرين - الإصدار 3.0
+// تطبيق تعلم العربية مع المس نسرين - الإصدار 4.0
 (() => {
   'use strict';
 
-  const PRAISE_ITEMS = [
-    { text: 'ممتاز يا بطل! 🌟', speech: 'ممتاز يا بطل!' },
-    { text: 'أحسنت! المس نسرين فخورة بك! 🏆', speech: 'أحسنت! المس نسرين فخورة بك!' },
-    { text: 'رائع جداً يا نجم! 🎉', speech: 'رائع جداً يا نجم!' },
-    { text: 'ذكي ومبدع! ✨', speech: 'ذكي ومبدع!' },
-    { text: 'إجابة صحيحة وجميلة! 👏', speech: 'إجابة صحيحة وجميلة!' },
-    { text: 'بارك الله فيك يا بطل العربية! ⭐', speech: 'بارك الله فيك يا بطل العربية!' }
-  ];
+  const STORAGE_PROFILES_KEY = 'nisreen_ar_profiles_v4';
+  const STORAGE_ACTIVE_KEY = 'nisreen_ar_active_student_v4';
 
-  const RETRY_SPEECH = 'حاول مرة أخرى يا بطل، أنت تستطيع!';
+  const PRAISE_TEMPLATES = [
+    { key: 'praise-1', make: (n) => ({ text: `أحسنت يا ${n}! 🌟`, speech: `أحسنت يا ${n}!` }) },
+    { key: 'praise-2', make: (n) => ({ text: `ممتاز يا ${n}! المس نسرين فخورة بك! 🏆`, speech: `ممتاز يا ${n}! المس نسرين فخورة بك!` }) },
+    { key: 'praise-3', make: (n) => ({ text: `رائع جداً يا ${n}! 🎉`, speech: `رائع جداً يا ${n}!` }) },
+    { key: 'praise-1', make: (n) => ({ text: `ذكي ومبدع يا ${n}! ✨`, speech: `ذكي ومبدع يا ${n}!` }) },
+    { key: 'praise-2', make: (n) => ({ text: `إجابة صحيحة وجميلة يا ${n}! 👏`, speech: `إجابة صحيحة وجميلة يا ${n}!` }) },
+    { key: 'praise-3', make: (n) => ({ text: `بارك الله فيك يا ${n}! ⭐`, speech: `بارك الله فيك يا ${n}!` }) }
+  ];
 
   const POS_LABELS = {
     initial: 'أول الكلمة',
@@ -28,15 +29,34 @@
       .replace(/'/g, '&#39;');
   }
 
+  function loadProfiles() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROFILES_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveProfiles(profiles) {
+    try {
+      localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
+    } catch (e) {}
+  }
+
   const state = {
+    profiles: loadProfiles(),
+    studentName: localStorage.getItem(STORAGE_ACTIVE_KEY) || '',
     activeTab: 'harakat',
-    stars: Number(localStorage.getItem('ar_teacher_stars') || 0),
-    streak: Number(localStorage.getItem('ar_teacher_streak') || 0),
+    stars: 0,
+    streak: 0,
     harakatFilter: 'short',
     harakatLetter: 'all',
     shapeFilter: 'all',
     shapeLetter: 'all',
     lamFilter: 'all',
+    stage5Filter: 'all',
     currentHarakatList: [],
     currentHarakatIdx: 0,
     currentShapeList: [],
@@ -45,8 +65,11 @@
     currentShaddahIdx: 0,
     currentLamList: [],
     currentLamIdx: 0,
+    currentStage5List: [],
+    currentStage5Idx: 0,
     solvedCurrent: false,
-    selectedBoardLetter: LETTERS_DATA[0]
+    selectedBoardLetter: LETTERS_DATA[0],
+    deferredInstallPrompt: null
   };
 
   const ALL_SHAPE_EXERCISES = [];
@@ -63,19 +86,22 @@
   });
 
   const els = {
+    installBtn: document.getElementById('install-app-btn'),
+    changeStudentBtn: document.getElementById('change-student-btn'),
+    currentStudentName: document.getElementById('current-student-name'),
     starsCount: document.getElementById('stars-count'),
     streakCount: document.getElementById('streak-count'),
+    certBtn: document.getElementById('cert-btn'),
     soundBtn: document.getElementById('sound-btn'),
-    resetBtn: document.getElementById('reset-btn'),
     tabBtns: document.querySelectorAll('.tab-btn'),
     sections: {
       harakat: document.getElementById('section-harakat'),
       shapes: document.getElementById('section-shapes'),
       shaddah: document.getElementById('section-shaddah'),
       lam: document.getElementById('section-lam'),
+      stage5: document.getElementById('section-stage5'),
       board: document.getElementById('section-board')
     },
-    // المرحلة 1
     hFilterBtns: document.querySelectorAll('[data-hfilter]'),
     hLetterSelect: document.getElementById('harakat-letter-select'),
     hBadge: document.getElementById('h-badge'),
@@ -86,7 +112,6 @@
     hNextBtn: document.getElementById('h-next-btn'),
     hListenBtn: document.getElementById('h-listen-btn'),
     hHintBtn: document.getElementById('h-hint-btn'),
-    // المرحلة 2
     sFilterBtns: document.querySelectorAll('[data-sfilter]'),
     sLetterSelect: document.getElementById('shapes-letter-select'),
     sBadge: document.getElementById('s-badge'),
@@ -97,7 +122,6 @@
     sNextBtn: document.getElementById('s-next-btn'),
     sListenBtn: document.getElementById('s-listen-btn'),
     sHintBtn: document.getElementById('s-hint-btn'),
-    // المرحلة 3: الشدة
     shBadge: document.getElementById('sh-badge'),
     shEmoji: document.getElementById('sh-emoji'),
     shWordBuilder: document.getElementById('sh-word-builder'),
@@ -107,7 +131,6 @@
     shListenBtn: document.getElementById('sh-listen-btn'),
     shHintBtn: document.getElementById('sh-hint-btn'),
     shSpeakLessonBtn: document.getElementById('sh-speak-lesson-btn'),
-    // المرحلة 4: اللام الشمسية والقمرية
     lFilterBtns: document.querySelectorAll('[data-lfilter]'),
     lBadge: document.getElementById('l-badge'),
     lEmoji: document.getElementById('l-emoji'),
@@ -118,9 +141,34 @@
     lListenBtn: document.getElementById('l-listen-btn'),
     lHintBtn: document.getElementById('l-hint-btn'),
     lSpeakLessonBtn: document.getElementById('l-speak-lesson-btn'),
-    // السبورة
+    s5FilterBtns: document.querySelectorAll('[data-s5filter]'),
+    s5Badge: document.getElementById('s5-badge'),
+    s5Emoji: document.getElementById('s5-emoji'),
+    s5WordBuilder: document.getElementById('s5-word-builder'),
+    s5Options: document.getElementById('s5-options'),
+    s5Feedback: document.getElementById('s5-feedback'),
+    s5NextBtn: document.getElementById('s5-next-btn'),
+    s5ListenBtn: document.getElementById('s5-listen-btn'),
+    s5HintBtn: document.getElementById('s5-hint-btn'),
+    s5SpeakLessonBtn: document.getElementById('s5-speak-lesson-btn'),
     boardGrid: document.getElementById('board-letters-grid'),
-    boardDetail: document.getElementById('board-detail')
+    boardDetail: document.getElementById('board-detail'),
+    studentModal: document.getElementById('student-modal'),
+    studentNameForm: document.getElementById('student-name-form'),
+    studentNameInput: document.getElementById('student-name-input'),
+    savedStudentsWrap: document.getElementById('saved-students-wrap'),
+    savedStudentsList: document.getElementById('saved-students-list'),
+    closeStudentModalBtn: document.getElementById('close-student-modal-btn'),
+    certModal: document.getElementById('cert-modal'),
+    certStudentName: document.getElementById('cert-student-name'),
+    certBodyText: document.getElementById('cert-body-text'),
+    certStarsBadge: document.getElementById('cert-stars-badge'),
+    certDateText: document.getElementById('cert-date-text'),
+    downloadCertBtn: document.getElementById('download-cert-btn'),
+    printCertBtn: document.getElementById('print-cert-btn'),
+    closeCertBtn: document.getElementById('close-cert-btn'),
+    iosInstallModal: document.getElementById('ios-install-modal'),
+    closeIosInstallBtn: document.getElementById('close-ios-install-btn')
   };
 
   function shuffle(arr) {
@@ -132,71 +180,237 @@
     return copy;
   }
 
+  function getDisplayName() {
+    return state.studentName && state.studentName.trim() ? state.studentName.trim() : 'بطل';
+  }
+
+  function syncActiveProfile() {
+    const name = state.studentName.trim();
+    if (!name) return;
+    state.profiles[name] = {
+      stars: state.stars,
+      streak: state.streak,
+      activeTab: state.activeTab,
+      updatedAt: Date.now()
+    };
+    saveProfiles(state.profiles);
+    localStorage.setItem(STORAGE_ACTIVE_KEY, name);
+  }
+
   function updateStatsUI() {
     els.starsCount.textContent = String(state.stars);
     els.streakCount.textContent = String(state.streak);
-    localStorage.setItem('ar_teacher_stars', String(state.stars));
-    localStorage.setItem('ar_teacher_streak', String(state.streak));
+    els.currentStudentName.textContent = state.studentName ? state.studentName : 'اختر اسمك';
+    syncActiveProfile();
   }
 
-  function populateLetterSelects() {
-    LETTERS_DATA.forEach(item => {
-      const opt1 = document.createElement('option');
-      opt1.value = item.letter;
-      opt1.textContent = `حرف ${item.name} (${item.letter})`;
-      els.hLetterSelect.appendChild(opt1);
-
-      const opt2 = document.createElement('option');
-      opt2.value = item.letter;
-      opt2.textContent = `حرف ${item.name} (${item.letter})`;
-      els.sLetterSelect.appendChild(opt2);
-    });
+  function selectStudent(rawName, greet = true) {
+    const clean = String(rawName || '').trim().slice(0, 24);
+    if (!clean) return;
+    state.studentName = clean;
+    const existing = state.profiles[clean];
+    if (existing) {
+      state.stars = Number(existing.stars || 0);
+      state.streak = Number(existing.streak || 0);
+      if (existing.activeTab && els.sections[existing.activeTab]) {
+        switchTab(existing.activeTab);
+      }
+    } else {
+      state.stars = 0;
+      state.streak = 0;
+    }
+    updateStatsUI();
+    els.studentModal.classList.add('hidden');
+    if (greet) {
+      SoundManager.playCustomOrSpeak('welcome', [`أهلاً بك يا ${clean} مع المس نسرين!`]);
+    }
   }
 
-  // ==================== تشجيع صوتي وكتابي مستمر ====================
+  function openStudentModal(allowClose) {
+    els.studentNameInput.value = '';
+    els.closeStudentModalBtn.classList.toggle('hidden', !allowClose);
+    const names = Object.keys(state.profiles);
+    if (names.length > 0) {
+      els.savedStudentsWrap.classList.remove('hidden');
+      els.savedStudentsList.replaceChildren();
+      names.forEach(name => {
+        const p = state.profiles[name];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'saved-student-btn';
+        btn.textContent = `👤 ${name} (⭐ ${p.stars || 0})`;
+        btn.addEventListener('click', () => {
+          SoundManager.playClick();
+          selectStudent(name, true);
+        });
+        els.savedStudentsList.appendChild(btn);
+      });
+    } else {
+      els.savedStudentsWrap.classList.add('hidden');
+    }
+    els.studentModal.classList.remove('hidden');
+    setTimeout(() => els.studentNameInput.focus(), 60);
+  }
+
+  function isAppInstalled() {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function updateInstallButtonVisibility() {
+    if (isAppInstalled()) {
+      els.installBtn.classList.add('hidden');
+    } else {
+      els.installBtn.classList.remove('hidden');
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredInstallPrompt = e;
+    updateInstallButtonVisibility();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    state.deferredInstallPrompt = null;
+    els.installBtn.classList.add('hidden');
+  });
+
+  els.installBtn.addEventListener('click', async () => {
+    SoundManager.playClick();
+    if (state.deferredInstallPrompt) {
+      state.deferredInstallPrompt.prompt();
+      const choice = await state.deferredInstallPrompt.userChoice;
+      state.deferredInstallPrompt = null;
+      if (choice && choice.outcome === 'accepted') {
+        els.installBtn.classList.add('hidden');
+      }
+    } else {
+      els.iosInstallModal.classList.remove('hidden');
+    }
+  });
+
+  els.closeIosInstallBtn.addEventListener('click', () => {
+    els.iosInstallModal.classList.add('hidden');
+  });
+
+  function openCertificateModal() {
+    const name = getDisplayName();
+    const today = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+    els.certStudentName.textContent = name;
+    els.certBodyText.textContent = `تُمنح هذه الشهادة للطالب المبدع «${name}» تقديراً لتفوّقه واجتهاده الرائع في تعلّم اللغة العربية وجمعه ${state.stars} نجمة ذهبية!`;
+    els.certStarsBadge.textContent = `⭐ ${state.stars} نجمة`;
+    els.certDateText.textContent = today;
+    els.certModal.classList.remove('hidden');
+  }
+
+  function downloadCertificatePng() {
+    const name = getDisplayName();
+    const today = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 820;
+    const c = canvas.getContext('2d');
+
+    c.fillStyle = '#fffbeb';
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.strokeStyle = '#d97706';
+    c.lineWidth = 22;
+    c.strokeRect(26, 26, canvas.width - 52, canvas.height - 52);
+    c.strokeStyle = '#fbbf24';
+    c.lineWidth = 6;
+    c.strokeRect(52, 52, canvas.width - 104, canvas.height - 104);
+
+    c.textAlign = 'center';
+    c.fillStyle = '#b45309';
+    c.font = 'bold 58px Cairo, Arial, sans-serif';
+    c.fillText('🏆 شهادة تفوّق وإبداع 🏆', 600, 155);
+
+    c.fillStyle = '#be185d';
+    c.font = 'bold 34px Cairo, Arial, sans-serif';
+    c.fillText('تعلم العربية مع المس نسرين', 600, 220);
+
+    c.fillStyle = '#0369a1';
+    c.font = 'bold 68px Cairo, Arial, sans-serif';
+    c.fillText(name, 600, 350);
+
+    c.fillStyle = '#1e293b';
+    c.font = 'bold 34px Cairo, Arial, sans-serif';
+    c.fillText('تقديراً لاجتهاده الرائع وتفوّقه في تدريبات اللغة العربية', 600, 445);
+
+    c.fillStyle = '#15803d';
+    c.font = 'bold 44px Cairo, Arial, sans-serif';
+    c.fillText(`⭐ مجموع النجوم الذهبية: ${state.stars} نجمة ⭐`, 600, 535);
+
+    c.fillStyle = '#78350f';
+    c.font = 'bold 30px Cairo, Arial, sans-serif';
+    c.fillText(`المعلمة: المس نسرين 🌸          |          التاريخ: ${today}`, 600, 690);
+
+    const link = document.createElement('a');
+    link.download = `شهادة-${name}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
   function celebrateCorrect(feedbackEl, detailText, spokenWord) {
     state.stars++;
     state.streak++;
     updateStatsUI();
 
-    const isMilestone = state.streak > 0 && (state.streak % 5 === 0 || state.streak === 3);
-    const praiseObj = PRAISE_ITEMS[Math.floor(Math.random() * PRAISE_ITEMS.length)];
+    const name = getDisplayName();
+    const isCertMilestone = state.stars > 0 && state.stars % 10 === 0;
+    const isStreakMilestone = state.streak > 0 && (state.streak % 5 === 0 || state.streak === 3);
+    const tpl = PRAISE_TEMPLATES[Math.floor(Math.random() * PRAISE_TEMPLATES.length)];
+    const praise = tpl.make(name);
 
-    if (isMilestone) {
+    if (isCertMilestone) {
       feedbackEl.className = 'feedback-box milestone';
-      feedbackEl.textContent = `🏆 واو! ${state.streak} إجابات صحيحة متتالية! المس نسرين فخورة بك جداً! (${detailText})`;
+      feedbackEl.textContent = `🏅 مبارك يا ${name}! جمعت ${state.stars} نجوم واستحقّيت شهادة تفوّق من المس نسرين! (${detailText})`;
       SoundManager.playMilestone();
-      launchConfetti(110);
+      launchConfetti(120);
       setTimeout(() => {
-        SoundManager.speakSequence([`رائع يا بطل! ${state.streak} إجابات متتالية، المس نسرين فخورة بك!`, spokenWord]);
-      }, 420);
+        SoundManager.speakSequence([`مبارك يا ${name}! جمعت ${state.stars} نجوم، المس نسرين فخورة بك جداً!`, spokenWord]);
+      }, 380);
+      setTimeout(() => openCertificateModal(), 1800);
+    } else if (isStreakMilestone) {
+      feedbackEl.className = 'feedback-box milestone';
+      feedbackEl.textContent = `🏆 واو يا ${name}! ${state.streak} إجابات صحيحة متتالية! (${detailText})`;
+      SoundManager.playMilestone();
+      launchConfetti(100);
+      setTimeout(() => {
+        SoundManager.speakSequence([`رائع يا ${name}! ${state.streak} إجابات صحيحة متتالية!`, spokenWord]);
+      }, 380);
     } else {
       feedbackEl.className = 'feedback-box success';
-      feedbackEl.textContent = `${praiseObj.text} (${detailText})`;
+      feedbackEl.textContent = `${praise.text} (${detailText})`;
       SoundManager.playSuccess();
       launchConfetti(70);
       setTimeout(() => {
-        SoundManager.speakSequence([praiseObj.speech, spokenWord]);
-      }, 380);
+        SoundManager.playCustomOrSpeak(tpl.key, [praise.speech, spokenWord]);
+      }, 340);
     }
   }
 
-  function handleWrongAttempt(feedbackEl, message, tileRef, shakeTarget) {
+  function handleWrongAttempt(feedbackEl, extraHint, tileRef, shakeTarget) {
     state.streak = 0;
     updateStatsUI();
+    const name = getDisplayName();
     SoundManager.playError();
     if (tileRef) tileRef.classList.add('wrong-flash');
     if (shakeTarget) shakeTarget.classList.add('shake');
     feedbackEl.className = 'feedback-box error';
-    feedbackEl.textContent = message;
-    setTimeout(() => SoundManager.speakArabic(RETRY_SPEECH), 220);
+    feedbackEl.textContent = `حاول مرة أخرى يا ${name}! 💪 ${extraHint}`;
+    setTimeout(() => {
+      SoundManager.playCustomOrSpeak('retry', [`حاول مرة أخرى يا ${name}`]);
+    }, 220);
     setTimeout(() => {
       if (tileRef) tileRef.classList.remove('wrong-flash');
       if (shakeTarget) shakeTarget.classList.remove('shake');
     }, 450);
   }
 
-  // ==================== Confetti ====================
   const confettiCanvas = document.getElementById('confetti-canvas');
   const ctx = confettiCanvas.getContext('2d');
   let confettiPieces = [];
@@ -255,7 +469,6 @@
     }
   }
 
-  // ==================== Drag & Click ====================
   function attachDragAndClick(tileEl, value, dropSlotEl, onSelect) {
     let dragging = false;
     let moved = false;
@@ -323,7 +536,29 @@
     tileEl.addEventListener('pointercancel', cleanup);
   }
 
-  // ==================== المرحلة 1: الحركات والمدود ====================
+  function populateLetterSelects() {
+    LETTERS_DATA.forEach(item => {
+      const opt1 = document.createElement('option');
+      opt1.value = item.letter;
+      opt1.textContent = `حرف ${item.name} (${item.letter})`;
+      els.hLetterSelect.appendChild(opt1);
+
+      const opt2 = document.createElement('option');
+      opt2.value = item.letter;
+      opt2.textContent = `حرف ${item.name} (${item.letter})`;
+      els.sLetterSelect.appendChild(opt2);
+    });
+  }
+
+  function switchTab(target) {
+    state.activeTab = target;
+    els.tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === target));
+    Object.keys(els.sections).forEach(key => {
+      els.sections[key].classList.toggle('hidden', key !== target);
+    });
+    syncActiveProfile();
+  }
+
   function rebuildHarakatList() {
     let list = HARAKAT_EXERCISES.filter(ex => {
       const catOk = state.harakatFilter === 'all' || ex.category === state.harakatFilter;
@@ -380,14 +615,13 @@
           els.hNextBtn.classList.remove('hidden');
           celebrateCorrect(els.hFeedback, `${ex.word} — ${ex.type}`, ex.word);
         } else {
-          handleWrongAttempt(els.hFeedback, 'حاول مرة أخرى يا بطل! 💪 استمع للكلمة أو استخدم التلميح', tileRef, slot);
+          handleWrongAttempt(els.hFeedback, 'استمع للكلمة أو استخدم التلميح', tileRef, slot);
         }
       });
       els.hOptions.appendChild(tile);
     });
   }
 
-  // ==================== المرحلة 2: أشكال الحروف ====================
   function rebuildShapeList() {
     let list = ALL_SHAPE_EXERCISES.filter(ex => {
       const posOk = state.shapeFilter === 'all' || ex.pos === state.shapeFilter;
@@ -454,8 +688,8 @@
           celebrateCorrect(els.sFeedback, `${ex.word} — ${POS_LABELS[ex.pos]}`, ex.word);
         } else {
           const msg = ex.nonConnector
-            ? 'تذكر! هذا حرف رافس لا يتصل بما بعده 💪 حاول مرة أخرى'
-            : 'انظر جيداً لمكان الحرف واتصاله بما قبله وبعده 💪 حاول مرة أخرى';
+            ? 'هذا حرف رافس لا يتصل بما بعده'
+            : 'انظر جيداً لمكان الحرف واتصاله';
           handleWrongAttempt(els.sFeedback, msg, tileRef, slot);
         }
       });
@@ -463,7 +697,6 @@
     });
   }
 
-  // ==================== المرحلة 3: الشدّة ====================
   function rebuildShaddahList() {
     state.currentShaddahList = shuffle(SHADDAH_EXERCISES);
     state.currentShaddahIdx = 0;
@@ -514,14 +747,13 @@
           els.shNextBtn.classList.remove('hidden');
           celebrateCorrect(els.shFeedback, `${ex.word} (${ex.breakdown})`, ex.word);
         } else {
-          handleWrongAttempt(els.shFeedback, 'استمع جيداً! أين الحرف الذي عليه شدّة (ـّ)؟ 💪 حاول مرة أخرى', tileRef, slot);
+          handleWrongAttempt(els.shFeedback, 'أين الحرف الذي عليه شدّة (ـّ)؟', tileRef, slot);
         }
       });
       els.shOptions.appendChild(tile);
     });
   }
 
-  // ==================== المرحلة 4: اللام الشمسية والقمرية ====================
   function rebuildLamList() {
     let list = LAM_EXERCISES.filter(ex => state.lamFilter === 'all' || ex.type === state.lamFilter);
     if (list.length === 0) list = [...LAM_EXERCISES];
@@ -566,8 +798,8 @@
           celebrateCorrect(els.lFeedback, `${ex.word} — ${typeAr}`, ex.word);
         } else {
           const msg = ex.type === 'shamsiyya'
-            ? 'انتبه يا بطل! هل نطقنا اللام أم أن الحرف بعدها مشدّد؟ 💪 حاول مرة أخرى'
-            : 'انتبه يا بطل! استمع لصوت اللام الساكنة الواضحة (الْـ) 💪 حاول مرة أخرى';
+            ? 'هل نطقنا اللام أم أن الحرف بعدها مشدّد؟'
+            : 'استمع لصوت اللام الساكنة الواضحة (الْـ)';
           handleWrongAttempt(els.lFeedback, msg, tileRef, els.lWordBuilder);
         }
       });
@@ -575,7 +807,65 @@
     });
   }
 
-  // ==================== سبورة المس نسرين ====================
+  function rebuildStage5List() {
+    let list = STAGE5_EXERCISES.filter(ex => state.stage5Filter === 'all' || ex.subcat === state.stage5Filter);
+    if (list.length === 0) list = [...STAGE5_EXERCISES];
+    state.currentStage5List = shuffle(list);
+    state.currentStage5Idx = 0;
+    renderStage5Exercise();
+  }
+
+  function renderStage5Exercise() {
+    const ex = state.currentStage5List[state.currentStage5Idx];
+    state.solvedCurrent = false;
+    els.s5Badge.textContent = `تمرين ${state.currentStage5Idx + 1} من ${state.currentStage5List.length} • ${ex.type}`;
+    CartoonRenderer.renderInto(els.s5Emoji, ex.emoji, ex.word);
+    els.s5Feedback.className = 'feedback-box';
+    els.s5Feedback.textContent = '';
+    els.s5NextBtn.classList.add('hidden');
+
+    els.s5WordBuilder.className = 'word-builder';
+    els.s5WordBuilder.replaceChildren();
+    if (ex.before) {
+      const spBefore = document.createElement('span');
+      spBefore.textContent = ex.before;
+      els.s5WordBuilder.appendChild(spBefore);
+    }
+    const slot = document.createElement('span');
+    slot.className = 'drop-slot';
+    slot.textContent = '؟';
+    els.s5WordBuilder.appendChild(slot);
+    if (ex.after) {
+      const spAfter = document.createElement('span');
+      spAfter.textContent = ex.after;
+      els.s5WordBuilder.appendChild(spAfter);
+    }
+
+    els.s5Options.replaceChildren();
+    shuffle(ex.options).forEach(opt => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'drag-tile';
+      tile.textContent = opt;
+      attachDragAndClick(tile, opt, slot, (chosen, tileRef) => {
+        if (state.solvedCurrent) return;
+        if (chosen === ex.correct) {
+          state.solvedCurrent = true;
+          els.s5WordBuilder.classList.add('solved');
+          const full = document.createElement('span');
+          full.textContent = ex.word;
+          els.s5WordBuilder.replaceChildren(full);
+          tileRef.classList.add('used');
+          els.s5NextBtn.classList.remove('hidden');
+          celebrateCorrect(els.s5Feedback, `${ex.word} — ${ex.type}`, ex.word);
+        } else {
+          handleWrongAttempt(els.s5Feedback, 'استمع جيداً للكلمة أو اضغط على التلميح', tileRef, slot);
+        }
+      });
+      els.s5Options.appendChild(tile);
+    });
+  }
+
   function renderBoard() {
     els.boardGrid.replaceChildren();
     LETTERS_DATA.forEach(item => {
@@ -643,20 +933,13 @@
     });
   }
 
-  // ==================== أحداث الواجهة ====================
   els.tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       SoundManager.playClick();
-      const target = btn.dataset.tab;
-      state.activeTab = target;
-      els.tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === target));
-      Object.keys(els.sections).forEach(key => {
-        els.sections[key].classList.toggle('hidden', key !== target);
-      });
+      switchTab(btn.dataset.tab);
     });
   });
 
-  // أزرار النطق التفاعلي داخل بطاقات الشرح
   document.querySelectorAll('[data-speak]').forEach(btn => {
     btn.addEventListener('click', () => {
       SoundManager.playClick();
@@ -664,7 +947,42 @@
     });
   });
 
-  // المرحلة 1
+  els.changeStudentBtn.addEventListener('click', () => {
+    SoundManager.playClick();
+    openStudentModal(Boolean(state.studentName));
+  });
+
+  els.studentNameForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = els.studentNameInput.value.trim();
+    if (!val) return;
+    SoundManager.playClick();
+    selectStudent(val, true);
+  });
+
+  els.closeStudentModalBtn.addEventListener('click', () => {
+    els.studentModal.classList.add('hidden');
+  });
+
+  els.certBtn.addEventListener('click', () => {
+    SoundManager.playClick();
+    openCertificateModal();
+  });
+
+  els.downloadCertBtn.addEventListener('click', () => {
+    SoundManager.playClick();
+    downloadCertificatePng();
+  });
+
+  els.printCertBtn.addEventListener('click', () => {
+    SoundManager.playClick();
+    window.print();
+  });
+
+  els.closeCertBtn.addEventListener('click', () => {
+    els.certModal.classList.add('hidden');
+  });
+
   els.hFilterBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       SoundManager.playClick();
@@ -688,7 +1006,6 @@
     els.hFeedback.textContent = `💡 تلميح: ${state.currentHarakatList[state.currentHarakatIdx].hint}`;
   });
 
-  // المرحلة 2
   els.sFilterBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       SoundManager.playClick();
@@ -712,7 +1029,6 @@
     els.sFeedback.textContent = `💡 تلميح: ${state.currentShapeList[state.currentShapeIdx].hint}`;
   });
 
-  // المرحلة 3: الشدة
   els.shNextBtn.addEventListener('click', () => {
     SoundManager.playClick();
     state.currentShaddahIdx = (state.currentShaddahIdx + 1) % state.currentShaddahList.length;
@@ -727,7 +1043,6 @@
     SoundManager.speakArabic('الشدة تعني أن الحرف مكرر مرتين، الأول ساكن والثاني متحرك، فندمجهما معاً ونشد عليه في النطق، مثل قِطَّة وتُفَّاح');
   });
 
-  // المرحلة 4: اللام الشمسية والقمرية
   els.lFilterBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       SoundManager.playClick();
@@ -750,36 +1065,53 @@
     SoundManager.speakArabic('اللام الشمسية تُكتب ولا تُنطق والحرف بعدها مشدد مثل الشَّمس. واللام القمرية تُكتب وتُنطق وعليها سكون مثل الْقمر');
   });
 
-  // الصوت والتصفير
+  els.s5FilterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      SoundManager.playClick();
+      state.stage5Filter = btn.dataset.s5filter;
+      els.s5FilterBtns.forEach(b => b.classList.toggle('active', b === btn));
+      rebuildStage5List();
+    });
+  });
+  els.s5NextBtn.addEventListener('click', () => {
+    SoundManager.playClick();
+    state.currentStage5Idx = (state.currentStage5Idx + 1) % state.currentStage5List.length;
+    renderStage5Exercise();
+  });
+  els.s5ListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentStage5List[state.currentStage5Idx].word));
+  els.s5HintBtn.addEventListener('click', () => {
+    els.s5Feedback.className = 'feedback-box hint';
+    els.s5Feedback.textContent = `💡 تلميح: ${state.currentStage5List[state.currentStage5Idx].hint}`;
+  });
+  els.s5SpeakLessonBtn.addEventListener('click', () => {
+    SoundManager.speakArabic('التنوين نون ساكنة ننطقها في آخر الاسم ولا نكتبها، مثل كتاباً وقلمٌ وبيتٍ. والتاء المربوطة ننطقها هاء عند الوقف وتاء عند الحركة مثل شجرة، أما التاء المفتوحة فننطقها تاء دائماً مثل بيت، والهاء ننطقها هاء دائماً مثل وجه');
+  });
+
   els.soundBtn.addEventListener('click', () => {
     const on = SoundManager.toggle();
     els.soundBtn.textContent = on ? '🔊' : '🔇';
     els.soundBtn.title = on ? 'كتم الصوت' : 'تشغيل الصوت';
   });
 
-  els.resetBtn.addEventListener('click', () => {
-    if (confirm('هل تريد تصفير النجوم والبدء مع طالب جديد؟')) {
-      state.stars = 0;
-      state.streak = 0;
-      updateStatsUI();
-      rebuildHarakatList();
-      rebuildShapeList();
-      rebuildShaddahList();
-      rebuildLamList();
-    }
-  });
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=3.0').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=4.0').catch(() => {});
     });
   }
 
   populateLetterSelects();
-  updateStatsUI();
+  updateInstallButtonVisibility();
   rebuildHarakatList();
   rebuildShapeList();
   rebuildShaddahList();
   rebuildLamList();
+  rebuildStage5List();
   renderBoard();
+
+  if (state.studentName && state.profiles[state.studentName]) {
+    selectStudent(state.studentName, false);
+  } else {
+    updateStatsUI();
+    openStudentModal(false);
+  }
 })();

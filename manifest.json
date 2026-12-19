@@ -1,10 +1,27 @@
 {
-  "name": "معلم الحروف العربية",
-  "short_name": "الحروف العربية",
+  "name": "تعلم العربية مع المس نسرين",
+  "short_name": "المس نسرين",
+  "description": "تطبيق تفاعلي مشرق لتعليم الأطفال الحركات والمدود وأشكال الحروف والشدة واللام الشمسية والقمرية والتنوين والتاء مع المس نسرين.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f8ff",
-  "theme_color": "#2563eb",
+  "orientation": "any",
+  "background_color": "#e0f2fe",
+  "theme_color": "#ff9f1c",
   "dir": "rtl",
-  "lang": "ar"
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
