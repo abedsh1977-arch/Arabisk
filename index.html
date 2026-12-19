@@ -3,44 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';" />
   <title>مُعَلِّم الحروف العربية — الحركات والمدود وأشكال الحروف</title>
-  <meta name="description" content="تطبيق تفاعلي لمساعدة معلم اللغة العربية في تعليم الحركات والمدود وأشكال الحروف في أول ووسط وآخر الكلمة." />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="description" content="تطبيق تفاعلي مشرق ومزين بالرسوم الكرتونية لمساعدة معلم اللغة العربية في تعليم الحركات والمدود وأشكال الحروف." />
+  <meta name="theme-color" content="#ff9f1c" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2.0" />
 </head>
 <body>
-  <canvas id="confetti-canvas"></canvas>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-icon">📚</div>
+        <div class="brand-icon" aria-hidden="true">🎨</div>
         <div>
           <h1>مُعَلِّم الحروف العربية</h1>
-          <p>تمارين تفاعلية للحركات والمدود وأشكال الحروف</p>
+          <p>تمارين كرتونية مشرقة للحركات والمدود وأشكال الحروف</p>
         </div>
       </div>
 
       <div class="stats-bar">
         <div class="stat-pill" title="عدد النجوم">⭐ <span id="stars-count">0</span></div>
         <div class="stat-pill" title="الإجابات المتتالية">🔥 <span id="streak-count">0</span></div>
-        <button type="button" class="icon-btn" id="sound-btn" title="كتم/تشغيل الصوت">🔊</button>
-        <button type="button" class="icon-btn" id="reset-btn" title="طالب جديد / تصفير النقاط">🔄</button>
+        <button type="button" class="icon-btn" id="sound-btn" title="كتم/تشغيل الصوت" aria-label="كتم أو تشغيل الصوت">🔊</button>
+        <button type="button" class="icon-btn" id="reset-btn" title="طالب جديد / تصفير النقاط" aria-label="تصفير النقاط">🔄</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- التبويبات الرئيسية -->
     <nav class="nav-tabs" aria-label="الأقسام الرئيسية">
       <button type="button" class="tab-btn active" data-tab="harakat">🎵 الحركات والمدود</button>
       <button type="button" class="tab-btn" data-tab="shapes">✍️ أشكال الحروف</button>
       <button type="button" class="tab-btn" data-tab="board">🧑‍🏫 سبورة الحروف</button>
     </nav>
 
-    <!-- القسم الأول: الحركات والمدود -->
-    <section id="section-harakat">
+    <section id="section-harakat" aria-label="تمارين الحركات والمدود">
       <div class="filters-card">
         <div class="filter-pills">
           <button type="button" class="pill-btn active" data-hfilter="all">الكل (88 تمريناً)</button>
@@ -62,18 +61,17 @@
           </div>
         </div>
 
-        <div class="word-visual" id="h-emoji">🦁</div>
+        <div class="word-visual" id="h-emoji"></div>
         <p class="instruction-text">اسحب المقطع الصحيح (حركة أو مد) أو اضغط عليه لإكمال الكلمة:</p>
 
         <div class="word-builder" id="h-word-builder"></div>
         <div class="options-grid" id="h-options"></div>
-        <div class="feedback-box" id="h-feedback"></div>
+        <div class="feedback-box" id="h-feedback" aria-live="polite"></div>
         <button type="button" class="next-btn hidden" id="h-next-btn">التمرين التالي ⬅️</button>
       </div>
     </section>
 
-    <!-- القسم الثاني: أشكال الحروف -->
-    <section id="section-shapes" class="hidden">
+    <section id="section-shapes" class="hidden" aria-label="تمارين أشكال الحروف">
       <div class="filters-card">
         <div class="filter-pills">
           <button type="button" class="pill-btn active" data-sfilter="all">الكل (84 تمريناً)</button>
@@ -95,26 +93,26 @@
           </div>
         </div>
 
-        <div class="word-visual" id="s-emoji">🦆</div>
+        <div class="word-visual" id="s-emoji"></div>
         <p class="instruction-text">اسحب الشكل المناسب للحرف الناقص أو اضغط عليه لإكمال الكلمة:</p>
 
         <div class="word-builder" id="s-word-builder"></div>
         <div class="options-grid" id="s-options"></div>
-        <div class="feedback-box" id="s-feedback"></div>
+        <div class="feedback-box" id="s-feedback" aria-live="polite"></div>
         <button type="button" class="next-btn hidden" id="s-next-btn">التمرين التالي ⬅️</button>
       </div>
     </section>
 
-    <!-- القسم الثالث: سبورة الحروف للمعلم -->
-    <section id="section-board" class="hidden">
+    <section id="section-board" class="hidden" aria-label="سبورة الحروف للمعلم">
       <div class="board-grid" id="board-letters-grid"></div>
       <div class="board-detail" id="board-detail"></div>
     </section>
   </main>
 
-  <script src="js/data-letters.js"></script>
-  <script src="js/data-harakat.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/data-letters.js?v=2.0"></script>
+  <script src="js/data-harakat.js?v=2.0"></script>
+  <script src="js/cartoons.js?v=2.0"></script>
+  <script src="js/sound.js?v=2.0"></script>
+  <script src="js/app.js?v=2.0"></script>
 </body>
 </html>

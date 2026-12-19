@@ -1,5 +1,7 @@
-// التطبيق التفاعلي لتعليم اللغة العربية - الحركات والمدود وأشكال الحروف
+// التطبيق التفاعلي لتعليم اللغة العربية - الإصدار 2.0
 (() => {
+  'use strict';
+
   const PRAISE_MESSAGES = [
     'ممتاز! 🌟',
     'أحسنت يا بطل! 🏆',
@@ -16,14 +18,22 @@
     final: 'آخر الكلمة'
   };
 
-  // الحالة العامة
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   const state = {
-    activeTab: 'harakat', // 'harakat' | 'shapes' | 'board'
+    activeTab: 'harakat',
     stars: Number(localStorage.getItem('ar_teacher_stars') || 0),
     streak: Number(localStorage.getItem('ar_teacher_streak') || 0),
-    harakatFilter: 'all', // 'all' | 'short' | 'long' | 'contrast'
+    harakatFilter: 'all',
     harakatLetter: 'all',
-    shapeFilter: 'all', // 'all' | 'initial' | 'medial' | 'final'
+    shapeFilter: 'all',
     shapeLetter: 'all',
     currentHarakatList: [],
     currentHarakatIdx: 0,
@@ -33,7 +43,6 @@
     selectedBoardLetter: LETTERS_DATA[0]
   };
 
-  // بناء قائمة تمارين أشكال الحروف المسطحة
   const ALL_SHAPE_EXERCISES = [];
   LETTERS_DATA.forEach(item => {
     item.exercises.forEach(ex => {
@@ -47,7 +56,6 @@
     });
   });
 
-  // عناصر DOM
   const els = {
     starsCount: document.getElementById('stars-count'),
     streakCount: document.getElementById('streak-count'),
@@ -57,7 +65,6 @@
     secHarakat: document.getElementById('section-harakat'),
     secShapes: document.getElementById('section-shapes'),
     secBoard: document.getElementById('section-board'),
-    // الحركات
     hFilterBtns: document.querySelectorAll('[data-hfilter]'),
     hLetterSelect: document.getElementById('harakat-letter-select'),
     hBadge: document.getElementById('h-badge'),
@@ -68,7 +75,6 @@
     hNextBtn: document.getElementById('h-next-btn'),
     hListenBtn: document.getElementById('h-listen-btn'),
     hHintBtn: document.getElementById('h-hint-btn'),
-    // أشكال الحروف
     sFilterBtns: document.querySelectorAll('[data-sfilter]'),
     sLetterSelect: document.getElementById('shapes-letter-select'),
     sBadge: document.getElementById('s-badge'),
@@ -79,7 +85,6 @@
     sNextBtn: document.getElementById('s-next-btn'),
     sListenBtn: document.getElementById('s-listen-btn'),
     sHintBtn: document.getElementById('s-hint-btn'),
-    // السبورة
     boardGrid: document.getElementById('board-letters-grid'),
     boardDetail: document.getElementById('board-detail')
   };
@@ -94,8 +99,8 @@
   }
 
   function updateStatsUI() {
-    els.starsCount.textContent = state.stars;
-    els.streakCount.textContent = state.streak;
+    els.starsCount.textContent = String(state.stars);
+    els.streakCount.textContent = String(state.streak);
     localStorage.setItem('ar_teacher_stars', String(state.stars));
     localStorage.setItem('ar_teacher_streak', String(state.streak));
   }
@@ -114,7 +119,7 @@
     });
   }
 
-  // ==================== مؤثرات الاحتفال (Confetti) ====================
+  // ==================== Confetti ====================
   const confettiCanvas = document.getElementById('confetti-canvas');
   const ctx = confettiCanvas.getContext('2d');
   let confettiPieces = [];
@@ -128,19 +133,19 @@
   resizeCanvas();
 
   function launchConfetti() {
-    const colors = ['#2563eb', '#16a34a', '#f59e0b', '#ec4899', '#7c3aed', '#06b6d4'];
+    const colors = ['#f97316', '#22c55e', '#facc15', '#ec4899', '#8b5cf6', '#0ea5e9'];
     confettiPieces = [];
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 75; i++) {
       confettiPieces.push({
-        x: window.innerWidth / 2 + (Math.random() - 0.5) * 200,
+        x: window.innerWidth / 2 + (Math.random() - 0.5) * 220,
         y: window.innerHeight / 2 - 60,
-        vx: (Math.random() - 0.5) * 14,
-        vy: Math.random() * -12 - 4,
-        size: Math.random() * 8 + 6,
+        vx: (Math.random() - 0.5) * 15,
+        vy: Math.random() * -13 - 4,
+        size: Math.random() * 9 + 6,
         color: colors[Math.floor(Math.random() * colors.length)],
         rot: Math.random() * 360,
         vrot: (Math.random() - 0.5) * 12,
-        life: 90
+        life: 92
       });
     }
     if (!confettiAnimating) {
@@ -173,7 +178,7 @@
     }
   }
 
-  // ==================== نظام السحب والإفلات باللمس والفأرة + النقر ====================
+  // ==================== Drag & Click ====================
   function attachDragAndClick(tileEl, value, dropSlotEl, onSelect) {
     let dragging = false;
     let moved = false;
@@ -202,8 +207,8 @@
         document.body.appendChild(ghost);
       }
       if (moved && ghost) {
-        ghost.style.left = e.clientX + 'px';
-        ghost.style.top = e.clientY + 'px';
+        ghost.style.left = `${e.clientX}px`;
+        ghost.style.top = `${e.clientY}px`;
         const rect = dropSlotEl.getBoundingClientRect();
         const over = (
           e.clientX >= rect.left - 25 &&
@@ -224,7 +229,6 @@
         ghost = null;
       }
       if (!moved) {
-        // نقر مباشر (سهل جداً للأطفال على الجوال والتابلت)
         onSelect(value, tileEl);
       } else {
         const rect = dropSlotEl.getBoundingClientRect();
@@ -261,14 +265,13 @@
     const ex = state.currentHarakatList[state.currentHarakatIdx];
     state.solvedCurrent = false;
     els.hBadge.textContent = `تمرين ${state.currentHarakatIdx + 1} من ${state.currentHarakatList.length} • ${ex.type}`;
-    els.hEmoji.textContent = ex.emoji;
+    CartoonRenderer.renderInto(els.hEmoji, ex.emoji, ex.word);
     els.hFeedback.className = 'feedback-box';
     els.hFeedback.textContent = '';
     els.hNextBtn.classList.add('hidden');
 
-    // بناء الكلمة مع الفراغ
     els.hWordBuilder.className = 'word-builder';
-    els.hWordBuilder.innerHTML = '';
+    els.hWordBuilder.replaceChildren();
     if (ex.before) {
       const spBefore = document.createElement('span');
       spBefore.className = 'word-part';
@@ -277,7 +280,6 @@
     }
     const slot = document.createElement('span');
     slot.className = 'drop-slot';
-    slot.id = 'h-drop-slot';
     slot.textContent = '؟';
     els.hWordBuilder.appendChild(slot);
 
@@ -288,10 +290,8 @@
       els.hWordBuilder.appendChild(spAfter);
     }
 
-    // الخيارات
-    els.hOptions.innerHTML = '';
-    const shuffledOptions = shuffle(ex.options);
-    shuffledOptions.forEach(opt => {
+    els.hOptions.replaceChildren();
+    shuffle(ex.options).forEach(opt => {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'drag-tile';
@@ -311,9 +311,11 @@
       state.streak++;
       updateStatsUI();
 
-      // إظهار الكلمة كاملة
       els.hWordBuilder.classList.add('solved');
-      els.hWordBuilder.innerHTML = `<span class="word-part">${ex.word}</span>`;
+      const fullSpan = document.createElement('span');
+      fullSpan.className = 'word-part';
+      fullSpan.textContent = ex.word;
+      els.hWordBuilder.replaceChildren(fullSpan);
       tileRef.classList.add('used');
 
       const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
@@ -353,7 +355,6 @@
   }
 
   function buildShapeOptions(ex) {
-    // نعرض أشكال الحرف المختلفة بحيث لا تتكرر بصرياً، مع إضافة شكل مضلل منطقي للحروف الرافسة
     const set = new Set([
       ex.forms.isolated,
       ex.forms.initial,
@@ -361,7 +362,6 @@
       ex.forms.final
     ]);
     if (ex.nonConnector) {
-      // الحروف الرافسة لها شكلان فقط (منفصل ومتصل بما قبله)، نضيف خيارات تعليمية لتدريب الطالب على عدم وصلها بما بعدها
       set.add(ex.letter + 'ـ');
       set.add('ـ' + ex.letter + 'ـ');
     }
@@ -372,13 +372,13 @@
     const ex = state.currentShapeList[state.currentShapeIdx];
     state.solvedCurrent = false;
     els.sBadge.textContent = `تمرين ${state.currentShapeIdx + 1} من ${state.currentShapeList.length} • حرف ${ex.letterName} (${POS_LABELS[ex.pos]})`;
-    els.sEmoji.textContent = ex.emoji;
+    CartoonRenderer.renderInto(els.sEmoji, ex.emoji, ex.word);
     els.sFeedback.className = 'feedback-box';
     els.sFeedback.textContent = '';
     els.sNextBtn.classList.add('hidden');
 
     els.sWordBuilder.className = 'word-builder';
-    els.sWordBuilder.innerHTML = '';
+    els.sWordBuilder.replaceChildren();
     if (ex.before) {
       const spBefore = document.createElement('span');
       spBefore.className = 'word-part';
@@ -387,7 +387,6 @@
     }
     const slot = document.createElement('span');
     slot.className = 'drop-slot';
-    slot.id = 's-drop-slot';
     slot.textContent = '؟';
     els.sWordBuilder.appendChild(slot);
 
@@ -398,9 +397,8 @@
       els.sWordBuilder.appendChild(spAfter);
     }
 
-    els.sOptions.innerHTML = '';
-    const options = buildShapeOptions(ex);
-    options.forEach(opt => {
+    els.sOptions.replaceChildren();
+    buildShapeOptions(ex).forEach(opt => {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'drag-tile';
@@ -421,7 +419,10 @@
       updateStatsUI();
 
       els.sWordBuilder.classList.add('solved');
-      els.sWordBuilder.innerHTML = `<span class="word-part">${ex.word}</span>`;
+      const fullSpan = document.createElement('span');
+      fullSpan.className = 'word-part';
+      fullSpan.textContent = ex.word;
+      els.sWordBuilder.replaceChildren(fullSpan);
       tileRef.classList.add('used');
 
       const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
@@ -451,7 +452,7 @@
 
   // ==================== القسم 3: سبورة الحروف للمعلم ====================
   function renderBoard() {
-    els.boardGrid.innerHTML = '';
+    els.boardGrid.replaceChildren();
     LETTERS_DATA.forEach(item => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -468,42 +469,48 @@
 
     const L = state.selectedBoardLetter;
     const base = L.letter;
-    const initBase = L.nonConnector ? base : base + 'ـ';
     const sounds = [
       { text: base + 'َ', label: 'فتحة (قصير)', isMadd: false },
       { text: base + 'ُ', label: 'ضمة (قصير)', isMadd: false },
       { text: base + 'ِ', label: 'كسرة (قصير)', isMadd: false },
       { text: base + 'ْ', label: 'سكون', isMadd: false },
-      { text: base === 'أ' ? 'آ' : (L.nonConnector ? base + 'َا' : base + 'َا'), label: 'مد بالألف (طويل)', isMadd: true },
+      { text: base === 'أ' ? 'آ' : base + 'َا', label: 'مد بالألف (طويل)', isMadd: true },
       { text: base + 'ُو', label: 'مد بالواو (طويل)', isMadd: true },
       { text: base + 'ِي', label: 'مد بالياء (طويل)', isMadd: true }
     ];
 
     els.boardDetail.innerHTML = `
       <div class="detail-header">
-        <h2 class="detail-title">حرف ${L.name} (${L.letter}) ${L.nonConnector ? '• حرف رافس' : ''}</h2>
+        <h2 class="detail-title">حرف ${escapeHtml(L.name)} (${escapeHtml(L.letter)}) ${L.nonConnector ? '• حرف رافس' : ''}</h2>
         <button type="button" class="action-chip" id="board-speak-btn">🔊 نطق الحرف</button>
       </div>
       <div class="forms-row">
-        <div class="form-box"><div class="big-char">${L.forms.isolated}</div><div class="label">منفصل</div></div>
-        <div class="form-box"><div class="big-char">${L.forms.initial}</div><div class="label">أول الكلمة</div></div>
-        <div class="form-box"><div class="big-char">${L.forms.medial}</div><div class="label">وسط الكلمة</div></div>
-        <div class="form-box"><div class="big-char">${L.forms.final}</div><div class="label">آخر الكلمة</div></div>
+        <div class="form-box"><div class="big-char">${escapeHtml(L.forms.isolated)}</div><div class="label">منفصل</div></div>
+        <div class="form-box"><div class="big-char">${escapeHtml(L.forms.initial)}</div><div class="label">أول الكلمة</div></div>
+        <div class="form-box"><div class="big-char">${escapeHtml(L.forms.medial)}</div><div class="label">وسط الكلمة</div></div>
+        <div class="form-box"><div class="big-char">${escapeHtml(L.forms.final)}</div><div class="label">آخر الكلمة</div></div>
       </div>
-      <h3 style="margin:0 0 10px; font-size:1.05rem; color:#475569;">اضغط على أي صوت للاستماع والمقارنة بين الحركة والمد:</h3>
+      <h3 class="board-subtitle">اضغط على أي صوت للاستماع والمقارنة بين الحركة والمد:</h3>
       <div class="sounds-grid" id="board-sounds"></div>
     `;
 
-    document.getElementById('board-speak-btn').addEventListener('click', () => {
-      SoundManager.speakArabic(`حرف ${L.name}`);
-    });
+    const speakBtn = document.getElementById('board-speak-btn');
+    if (speakBtn) {
+      speakBtn.addEventListener('click', () => SoundManager.speakArabic(`حرف ${L.name}`));
+    }
 
     const soundsEl = document.getElementById('board-sounds');
     sounds.forEach(s => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'sound-card' + (s.isMadd ? ' madd' : '');
-      card.innerHTML = `<div class="big-sound">${s.text}</div><div class="sound-label">${s.label}</div>`;
+      const big = document.createElement('div');
+      big.className = 'big-sound';
+      big.textContent = s.text;
+      const lbl = document.createElement('div');
+      lbl.className = 'sound-label';
+      lbl.textContent = s.label;
+      card.append(big, lbl);
       card.addEventListener('click', () => {
         SoundManager.playClick();
         SoundManager.speakArabic(s.text);
@@ -603,7 +610,13 @@
     }
   });
 
-  // التهيئة
+  // تسجيل Service Worker للعمل السريع وبدون إنترنت
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js?v=2.0').catch(() => {});
+    });
+  }
+
   populateLetterSelects();
   updateStatsUI();
   rebuildHarakatList();
