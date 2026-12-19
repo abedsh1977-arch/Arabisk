@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arabisk-v5.0';
+const CACHE_NAME = 'arabisk-v6.0';
 const ASSETS = [
   './',
   './index.html',
@@ -6,21 +6,29 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
-  './css/style.css?v=5.0',
-  './js/data-letters.js?v=5.0',
-  './js/data-harakat.js?v=5.0',
-  './js/data-stages.js?v=5.0',
-  './js/data-stage5.js?v=5.0',
-  './js/data-stage6.js?v=5.0',
-  './js/cartoons.js?v=5.0',
-  './js/sound.js?v=5.0',
-  './js/app.js?v=5.0'
+  './css/style.css?v=6.0',
+  './js/data-letters.js?v=6.0',
+  './js/data-harakat.js?v=6.0',
+  './js/data-stages.js?v=6.0',
+  './js/data-stage5.js?v=6.0',
+  './js/data-stage6.js?v=6.0',
+  './js/data-stage7.js?v=6.0',
+  './js/data-stage8.js?v=6.0',
+  './js/cartoons.js?v=6.0',
+  './js/sound.js?v=6.0',
+  './js/app.js?v=6.0'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
