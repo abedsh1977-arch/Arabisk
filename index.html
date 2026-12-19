@@ -4,22 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';" />
-  <title>مُعَلِّم الحروف العربية — الحركات والمدود وأشكال الحروف</title>
-  <meta name="description" content="تطبيق تفاعلي مشرق ومزين بالرسوم الكرتونية لمساعدة معلم اللغة العربية في تعليم الحركات والمدود وأشكال الحروف." />
+  <title>أهلاً بكم مع المس نسرين — مُعَلِّم اللغة العربية التفاعلي</title>
+  <meta name="description" content="تطبيق تفاعلي مشرق لتعليم الأطفال الحركات والمدود وأشكال الحروف والشدة واللام الشمسية والقمرية مع المس نسرين." />
   <meta name="theme-color" content="#ff9f1c" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=2.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.0" />
 </head>
 <body>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
   <header class="app-header">
+    <div class="welcome-strip" role="banner">
+      <span aria-hidden="true">🌸</span>
+      <span>أهلاً بكم مع المس نسرين</span>
+      <span aria-hidden="true">🌸</span>
+    </div>
     <div class="header-inner">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">🎨</div>
         <div>
-          <h1>مُعَلِّم الحروف العربية</h1>
-          <p>تمارين كرتونية مشرقة للحركات والمدود وأشكال الحروف</p>
+          <h1>مُعَلِّم اللغة العربية التفاعلي</h1>
+          <p>تدريبات متدرجة ممتعة بالصوت والصورة الكرتونية</p>
         </div>
       </div>
 
@@ -33,19 +38,38 @@
   </header>
 
   <main class="container">
-    <nav class="nav-tabs" aria-label="الأقسام الرئيسية">
-      <button type="button" class="tab-btn active" data-tab="harakat">🎵 الحركات والمدود</button>
-      <button type="button" class="tab-btn" data-tab="shapes">✍️ أشكال الحروف</button>
-      <button type="button" class="tab-btn" data-tab="board">🧑‍🏫 سبورة الحروف</button>
+    <!-- شريط المراحل المتدرجة حسب مستوى الصعوبة -->
+    <nav class="stages-nav" aria-label="مراحل التدريب المتدرجة">
+      <button type="button" class="tab-btn active" data-tab="harakat">
+        <span class="stage-level">المرحلة 1 • سهل</span>
+        <span>🎵 الحركات والمدود</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="shapes">
+        <span class="stage-level">المرحلة 2 • متوسط</span>
+        <span>✍️ أشكال الحروف</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="shaddah">
+        <span class="stage-level">المرحلة 3 • متقدم</span>
+        <span>⚡ درس الشدّة</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="lam">
+        <span class="stage-level">المرحلة 4 • بطل</span>
+        <span>☀️🌙 الشمسية والقمرية</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="board">
+        <span class="stage-level">مرجع المعلمة</span>
+        <span>🧑‍🏫 سبورة الحروف</span>
+      </button>
     </nav>
 
-    <section id="section-harakat" aria-label="تمارين الحركات والمدود">
+    <!-- المرحلة 1: الحركات والمدود -->
+    <section id="section-harakat" aria-label="المرحلة الأولى: الحركات والمدود">
       <div class="filters-card">
         <div class="filter-pills">
-          <button type="button" class="pill-btn active" data-hfilter="all">الكل (88 تمريناً)</button>
-          <button type="button" class="pill-btn" data-hfilter="short">الحركات القصيرة</button>
-          <button type="button" class="pill-btn" data-hfilter="long">المدود الطويلة</button>
-          <button type="button" class="pill-btn" data-hfilter="contrast">مقارنة الحركة والمد</button>
+          <button type="button" class="pill-btn active" data-hfilter="short">1️⃣ سهل: الحركات القصيرة</button>
+          <button type="button" class="pill-btn" data-hfilter="long">2️⃣ متوسط: المدود الطويلة</button>
+          <button type="button" class="pill-btn" data-hfilter="contrast">3️⃣ تحدي: مقارنة الحركة والمد</button>
+          <button type="button" class="pill-btn" data-hfilter="all">الكل (88 تمريناً)</button>
         </div>
         <select id="harakat-letter-select" class="letter-select" aria-label="تصفية حسب الحرف">
           <option value="all">جميع الحروف (28 حرفاً)</option>
@@ -71,13 +95,14 @@
       </div>
     </section>
 
-    <section id="section-shapes" class="hidden" aria-label="تمارين أشكال الحروف">
+    <!-- المرحلة 2: أشكال الحروف -->
+    <section id="section-shapes" class="hidden" aria-label="المرحلة الثانية: أشكال الحروف">
       <div class="filters-card">
         <div class="filter-pills">
           <button type="button" class="pill-btn active" data-sfilter="all">الكل (84 تمريناً)</button>
-          <button type="button" class="pill-btn" data-sfilter="initial">أول الكلمة</button>
-          <button type="button" class="pill-btn" data-sfilter="medial">وسط الكلمة</button>
-          <button type="button" class="pill-btn" data-sfilter="final">آخر الكلمة</button>
+          <button type="button" class="pill-btn" data-sfilter="initial">1️⃣ أول الكلمة</button>
+          <button type="button" class="pill-btn" data-sfilter="medial">2️⃣ وسط الكلمة</button>
+          <button type="button" class="pill-btn" data-sfilter="final">3️⃣ آخر الكلمة</button>
         </div>
         <select id="shapes-letter-select" class="letter-select" aria-label="تصفية حسب الحرف">
           <option value="all">جميع الحروف (28 حرفاً)</option>
@@ -103,16 +128,131 @@
       </div>
     </section>
 
-    <section id="section-board" class="hidden" aria-label="سبورة الحروف للمعلم">
+    <!-- المرحلة 3: درس وتدريبات الشدّة -->
+    <section id="section-shaddah" class="hidden" aria-label="المرحلة الثالثة: الشدة">
+      <div class="lesson-card">
+        <div class="lesson-head">
+          <h2 class="lesson-title">⚡ ما هي الشدّة (ـّ)؟ وكيف ننطقها ونميّزها؟</h2>
+          <button type="button" class="action-chip" id="sh-speak-lesson-btn">🔊 استمع للشرح</button>
+        </div>
+        <p class="lesson-text">
+          الشدّة (ـّ) مثل «التوأم»! عندما يأتي حرفان متشابهان معاً — <strong>الأول ساكن (ـْ) والثاني متحرك</strong> — ندمجهما في حرف واحد ونضع فوقه <strong>شدّة (ـّ)</strong>. عند النطق نقف لحظة خفيفة على الحرف ثم ننطقه بقوة مع حركته.
+        </p>
+        <div class="shaddah-demo-grid">
+          <button type="button" class="demo-btn" data-speak="قِطَّة">
+            <div class="demo-word">🐱 قِطَّة</div>
+            <div class="demo-sub">أصلها: قِطْ + طَة = طَّ (اضغط للاستماع)</div>
+          </button>
+          <button type="button" class="demo-btn" data-speak="تُفَّاح">
+            <div class="demo-word">🍎 تُفَّاح</div>
+            <div class="demo-sub">أصلها: تُفْ + فَاح = فَّ (اضغط للاستماع)</div>
+          </button>
+          <button type="button" class="demo-btn" data-speak="أُمِّي">
+            <div class="demo-word">👩‍👧 أُمِّي</div>
+            <div class="demo-sub">أصلها: أُمْ + مِي = مِّ (اضغط للاستماع)</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="badge-info" id="sh-badge">تمرين الشدّة</span>
+          <div class="stage-actions">
+            <button type="button" class="action-chip" id="sh-listen-btn">🔊 استمع للكلمة</button>
+            <button type="button" class="action-chip" id="sh-hint-btn">💡 تلميح</button>
+          </div>
+        </div>
+
+        <div class="word-visual" id="sh-emoji"></div>
+        <p class="instruction-text">اسحب الحرف المشدّد الصحيح أو اضغط عليه لإكمال الكلمة:</p>
+
+        <div class="word-builder" id="sh-word-builder"></div>
+        <div class="options-grid" id="sh-options"></div>
+        <div class="feedback-box" id="sh-feedback" aria-live="polite"></div>
+        <button type="button" class="next-btn hidden" id="sh-next-btn">التمرين التالي ⬅️</button>
+      </div>
+    </section>
+
+    <!-- المرحلة 4: اللام الشمسية واللام القمرية -->
+    <section id="section-lam" class="hidden" aria-label="المرحلة الرابعة: اللام الشمسية والقمرية">
+      <div class="lesson-card lam-lesson">
+        <div class="lesson-head">
+          <h2 class="lesson-title">☀️🌙 كيف نفرّق بين اللام الشمسية واللام القمرية؟</h2>
+          <button type="button" class="action-chip" id="l-speak-lesson-btn">🔊 استمع للشرح</button>
+        </div>
+
+        <div class="lam-compare-grid">
+          <div class="lam-box sun">
+            <h3>☀️ اللام الشمسية (تُكتب ولا تُنطق)</h3>
+            <ul>
+              <li>تختبئ في النطق ولا نسمع صوت اللام.</li>
+              <li>لا نضع عليها سكون.</li>
+              <li>الحرف الذي بعدها يكون <strong>مشدّداً (ـّ)</strong> دائماً.</li>
+            </ul>
+            <div class="lam-letters">حروفها (14): ت، ث، د، ذ، ر، ز، س، ش، ص، ض، ط، ظ، ل، ن</div>
+            <div class="lam-examples-row">
+              <button type="button" class="mini-speak-btn" data-speak="الشَّمْس">🔊 الشَّمْس</button>
+              <button type="button" class="mini-speak-btn" data-speak="التُّفَّاح">🔊 التُّفَّاح</button>
+              <button type="button" class="mini-speak-btn" data-speak="السَّمَكَة">🔊 السَّمَكَة</button>
+            </div>
+          </div>
+
+          <div class="lam-box moon">
+            <h3>🌙 اللام القمرية (تُكتب وتُنطق)</h3>
+            <ul>
+              <li>ننطقها بوضوح ونسمع صوتها (الْـ).</li>
+              <li>نضع فوق اللام <strong>سكوناً (ـْ)</strong>.</li>
+              <li>الحرف الذي بعدها متحرك بدون شدّة.</li>
+            </ul>
+            <div class="lam-letters">جملة للحفظ (14 حرفاً): «أبغ حجك وخف عقيمه»</div>
+            <div class="lam-examples-row">
+              <button type="button" class="mini-speak-btn" data-speak="الْقَمَر">🔊 الْقَمَر</button>
+              <button type="button" class="mini-speak-btn" data-speak="الْبَيْت">🔊 الْبَيْت</button>
+              <button type="button" class="mini-speak-btn" data-speak="الْأَسَد">🔊 الْأَسَد</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filters-card">
+        <div class="filter-pills">
+          <button type="button" class="pill-btn active" data-lfilter="all">الكل (24 تمريناً)</button>
+          <button type="button" class="pill-btn" data-lfilter="shamsiyya">☀️ كلمات شمسية فقط</button>
+          <button type="button" class="pill-btn" data-lfilter="qamariyya">🌙 كلمات قمرية فقط</button>
+        </div>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="badge-info" id="l-badge">تمرين اللام</span>
+          <div class="stage-actions">
+            <button type="button" class="action-chip" id="l-listen-btn">🔊 استمع للكلمة</button>
+            <button type="button" class="action-chip" id="l-hint-btn">💡 تلميح</button>
+          </div>
+        </div>
+
+        <div class="word-visual" id="l-emoji"></div>
+        <p class="instruction-text">اقرأ الكلمة واستمع إليها، ثم اختر: هل اللام شمسية أم قمرية؟</p>
+
+        <div class="word-builder" id="l-word-builder"></div>
+        <div class="options-grid" id="l-options"></div>
+        <div class="feedback-box" id="l-feedback" aria-live="polite"></div>
+        <button type="button" class="next-btn hidden" id="l-next-btn">التمرين التالي ⬅️</button>
+      </div>
+    </section>
+
+    <!-- سبورة المس نسرين -->
+    <section id="section-board" class="hidden" aria-label="سبورة الحروف للمعلمة">
       <div class="board-grid" id="board-letters-grid"></div>
       <div class="board-detail" id="board-detail"></div>
     </section>
   </main>
 
-  <script src="js/data-letters.js?v=2.0"></script>
-  <script src="js/data-harakat.js?v=2.0"></script>
-  <script src="js/cartoons.js?v=2.0"></script>
-  <script src="js/sound.js?v=2.0"></script>
-  <script src="js/app.js?v=2.0"></script>
+  <script src="js/data-letters.js?v=3.0"></script>
+  <script src="js/data-harakat.js?v=3.0"></script>
+  <script src="js/data-stages.js?v=3.0"></script>
+  <script src="js/cartoons.js?v=3.0"></script>
+  <script src="js/sound.js?v=3.0"></script>
+  <script src="js/app.js?v=3.0"></script>
 </body>
 </html>

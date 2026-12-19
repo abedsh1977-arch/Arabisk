@@ -1,14 +1,15 @@
-const CACHE_NAME = 'arabisk-v2.0';
+const CACHE_NAME = 'arabisk-v3.0';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=2.0',
-  './js/data-letters.js?v=2.0',
-  './js/data-harakat.js?v=2.0',
-  './js/cartoons.js?v=2.0',
-  './js/sound.js?v=2.0',
-  './js/app.js?v=2.0'
+  './css/style.css?v=3.0',
+  './js/data-letters.js?v=3.0',
+  './js/data-harakat.js?v=3.0',
+  './js/data-stages.js?v=3.0',
+  './js/cartoons.js?v=3.0',
+  './js/sound.js?v=3.0',
+  './js/app.js?v=3.0'
 ];
 
 self.addEventListener('install', (event) => {
