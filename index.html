@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مُعَلِّم الحروف العربية — الحركات والمدود وأشكال الحروف</title>
+  <meta name="description" content="تطبيق تفاعلي لمساعدة معلم اللغة العربية في تعليم الحركات والمدود وأشكال الحروف في أول ووسط وآخر الكلمة." />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">📚</div>
+        <div>
+          <h1>مُعَلِّم الحروف العربية</h1>
+          <p>تمارين تفاعلية للحركات والمدود وأشكال الحروف</p>
+        </div>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-pill" title="عدد النجوم">⭐ <span id="stars-count">0</span></div>
+        <div class="stat-pill" title="الإجابات المتتالية">🔥 <span id="streak-count">0</span></div>
+        <button type="button" class="icon-btn" id="sound-btn" title="كتم/تشغيل الصوت">🔊</button>
+        <button type="button" class="icon-btn" id="reset-btn" title="طالب جديد / تصفير النقاط">🔄</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- التبويبات الرئيسية -->
+    <nav class="nav-tabs" aria-label="الأقسام الرئيسية">
+      <button type="button" class="tab-btn active" data-tab="harakat">🎵 الحركات والمدود</button>
+      <button type="button" class="tab-btn" data-tab="shapes">✍️ أشكال الحروف</button>
+      <button type="button" class="tab-btn" data-tab="board">🧑‍🏫 سبورة الحروف</button>
+    </nav>
+
+    <!-- القسم الأول: الحركات والمدود -->
+    <section id="section-harakat">
+      <div class="filters-card">
+        <div class="filter-pills">
+          <button type="button" class="pill-btn active" data-hfilter="all">الكل (88 تمريناً)</button>
+          <button type="button" class="pill-btn" data-hfilter="short">الحركات القصيرة</button>
+          <button type="button" class="pill-btn" data-hfilter="long">المدود الطويلة</button>
+          <button type="button" class="pill-btn" data-hfilter="contrast">مقارنة الحركة والمد</button>
+        </div>
+        <select id="harakat-letter-select" class="letter-select" aria-label="تصفية حسب الحرف">
+          <option value="all">جميع الحروف (28 حرفاً)</option>
+        </select>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="badge-info" id="h-badge">تمرين</span>
+          <div class="stage-actions">
+            <button type="button" class="action-chip" id="h-listen-btn">🔊 استمع للكلمة</button>
+            <button type="button" class="action-chip" id="h-hint-btn">💡 تلميح</button>
+          </div>
+        </div>
+
+        <div class="word-visual" id="h-emoji">🦁</div>
+        <p class="instruction-text">اسحب المقطع الصحيح (حركة أو مد) أو اضغط عليه لإكمال الكلمة:</p>
+
+        <div class="word-builder" id="h-word-builder"></div>
+        <div class="options-grid" id="h-options"></div>
+        <div class="feedback-box" id="h-feedback"></div>
+        <button type="button" class="next-btn hidden" id="h-next-btn">التمرين التالي ⬅️</button>
+      </div>
+    </section>
+
+    <!-- القسم الثاني: أشكال الحروف -->
+    <section id="section-shapes" class="hidden">
+      <div class="filters-card">
+        <div class="filter-pills">
+          <button type="button" class="pill-btn active" data-sfilter="all">الكل (84 تمريناً)</button>
+          <button type="button" class="pill-btn" data-sfilter="initial">أول الكلمة</button>
+          <button type="button" class="pill-btn" data-sfilter="medial">وسط الكلمة</button>
+          <button type="button" class="pill-btn" data-sfilter="final">آخر الكلمة</button>
+        </div>
+        <select id="shapes-letter-select" class="letter-select" aria-label="تصفية حسب الحرف">
+          <option value="all">جميع الحروف (28 حرفاً)</option>
+        </select>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="badge-info" id="s-badge">تمرين</span>
+          <div class="stage-actions">
+            <button type="button" class="action-chip" id="s-listen-btn">🔊 استمع للكلمة</button>
+            <button type="button" class="action-chip" id="s-hint-btn">💡 تلميح</button>
+          </div>
+        </div>
+
+        <div class="word-visual" id="s-emoji">🦆</div>
+        <p class="instruction-text">اسحب الشكل المناسب للحرف الناقص أو اضغط عليه لإكمال الكلمة:</p>
+
+        <div class="word-builder" id="s-word-builder"></div>
+        <div class="options-grid" id="s-options"></div>
+        <div class="feedback-box" id="s-feedback"></div>
+        <button type="button" class="next-btn hidden" id="s-next-btn">التمرين التالي ⬅️</button>
+      </div>
+    </section>
+
+    <!-- القسم الثالث: سبورة الحروف للمعلم -->
+    <section id="section-board" class="hidden">
+      <div class="board-grid" id="board-letters-grid"></div>
+      <div class="board-detail" id="board-detail"></div>
+    </section>
+  </main>
+
+  <script src="js/data-letters.js"></script>
+  <script src="js/data-harakat.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

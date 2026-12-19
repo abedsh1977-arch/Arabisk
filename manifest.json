@@ -1,0 +1,10 @@
+{
+  "name": "معلم الحروف العربية",
+  "short_name": "الحروف العربية",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f8ff",
+  "theme_color": "#2563eb",
+  "dir": "rtl",
+  "lang": "ar"
+}
