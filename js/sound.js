@@ -1,21 +1,18 @@
-// محرك الصوتيات والنطق العربي المزدوج (Web Speech API + بديل صوتي عربي مضمون) - الإصدار 6.0
+// محرك الصوتيات والنطق العربي المحسّن - الإصدار 5.0 (يعالج مشكلة عدم نطق بعض الكلمات)
 const SoundManager = (() => {
   'use strict';
   let enabled = true;
   let audioCtx = null;
   let activeAudio = null;
   let cachedVoices = [];
-  let utteranceQueue = [];
+  let utteranceQueue = []; // منع جامع القمامة من إيقاف النطق
   let speakTimer = null;
-  let lastSpeakToken = 0;
   const customAudioAvailable = {};
 
   function refreshVoices() {
     if ('speechSynthesis' in window) {
-      try {
-        const list = window.speechSynthesis.getVoices();
-        if (list && list.length > 0) cachedVoices = list;
-      } catch (e) {}
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length > 0) cachedVoices = list;
     }
   }
 
@@ -23,6 +20,8 @@ const SoundManager = (() => {
     refreshVoices();
     if (typeof window.speechSynthesis.addEventListener === 'function') {
       window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+    } else {
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
     }
   }
 
@@ -38,7 +37,6 @@ const SoundManager = (() => {
   }
 
   function stopAllSpeech() {
-    lastSpeakToken++;
     if (speakTimer) {
       clearTimeout(speakTimer);
       speakTimer = null;
@@ -97,6 +95,7 @@ const SoundManager = (() => {
   }
 
   function cleanArabicForTTS(text) {
+    // إزالة التطويل (ـ) والرموز التعبيرية التي قد تربك محرك النطق في بعض الهواتف
     return String(text || '')
       .replace(/\u0640/g, '')
       .replace(/[^\u0600-\u06FF0-9\s،؟!.]/g, ' ')
@@ -114,114 +113,69 @@ const SoundManager = (() => {
     );
   }
 
-  function playFallbackAudioTTS(text, token) {
-    if (!enabled || token !== lastSpeakToken) return;
-    const clean = cleanArabicForTTS(text);
-    if (!clean) return;
-    try {
-      const url = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=' + encodeURIComponent(clean.slice(0, 180));
-      const audio = new Audio(url);
-      activeAudio = audio;
-      audio.play().catch(() => {
-        if (activeAudio === audio) activeAudio = null;
-      });
-    } catch (e) {}
-  }
-
-  function speakSequence(phrases, onStatus) {
-    if (!enabled) return;
-    const cleaned = (Array.isArray(phrases) ? phrases : [phrases]).map(cleanArabicForTTS).filter(Boolean);
+  function speakSequence(phrases) {
+    if (!enabled || !('speechSynthesis' in window) || !Array.isArray(phrases)) return;
+    const cleaned = phrases.map(cleanArabicForTTS).filter(Boolean);
     if (cleaned.length === 0) return;
 
     stopAllSpeech();
-    const token = lastSpeakToken;
-    const joinedText = cleaned.join(' — ');
-
-    if (!('speechSynthesis' in window)) {
-      playFallbackAudioTTS(joinedText, token);
-      return;
-    }
-
+    // تأخير 70ms بعد cancel() يحل مشكلة صمت بعض الكلمات على Chrome وAndroid وSafari
     speakTimer = setTimeout(() => {
-      if (token !== lastSpeakToken) return;
-      let started = false;
-      let finishedCount = 0;
-
       try {
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
         const arVoice = getArabicVoice();
-
         cleaned.forEach((phrase, idx) => {
           const utter = new SpeechSynthesisUtterance(phrase);
           utter.lang = arVoice ? arVoice.lang : 'ar-SA';
-          utter.rate = idx === 0 && cleaned.length > 1 ? 0.92 : 0.84;
-          utter.pitch = idx === 0 && cleaned.length > 1 ? 1.08 : 1.02;
+          utter.rate = idx === 0 && cleaned.length > 1 ? 0.92 : 0.82;
+          utter.pitch = idx === 0 && cleaned.length > 1 ? 1.1 : 1.02;
           utter.volume = 1;
           if (arVoice) utter.voice = arVoice;
-
-          utter.onstart = () => {
-            started = true;
-            if (typeof onStatus === 'function') onStatus('speaking');
-          };
           utter.onend = () => {
-            finishedCount++;
             utteranceQueue = utteranceQueue.filter(u => u !== utter);
-            if (finishedCount === cleaned.length && typeof onStatus === 'function') onStatus('done');
           };
           utter.onerror = () => {
             utteranceQueue = utteranceQueue.filter(u => u !== utter);
-            if (!started && token === lastSpeakToken) {
-              playFallbackAudioTTS(joinedText, token);
-            }
           };
-
           utteranceQueue.push(utter);
           window.speechSynthesis.speak(utter);
         });
-
-        // حارس أمان: إذا لم يبدأ صوت النظام خلال 900ms (شائع في بعض أجهزة ويندوز/أندرويد بدون حزمة صوت عربي)، نشغّل البديل الصوتي
-        setTimeout(() => {
-          if (!started && token === lastSpeakToken && enabled) {
-            playFallbackAudioTTS(joinedText, token);
-          }
-        }, 900);
-      } catch (e) {
-        playFallbackAudioTTS(joinedText, token);
-      }
-    }, 60);
+      } catch (e) {}
+    }, 70);
   }
 
-  function speakArabic(text, onStatus) {
-    speakSequence([text], onStatus);
+  function speakArabic(text) {
+    speakSequence([text]);
   }
 
-  function playCustomOrSpeak(fileKey, fallbackPhrases, onStatus) {
+  function playCustomOrSpeak(fileKey, fallbackPhrases) {
     if (!enabled) return;
     const src = `audio/${fileKey}.mp3`;
     if (customAudioAvailable[fileKey] === false) {
-      speakSequence(fallbackPhrases, onStatus);
+      speakSequence(fallbackPhrases);
       return;
     }
     stopAllSpeech();
-    const token = lastSpeakToken;
     const audio = new Audio(src);
     audio.preload = 'none';
     activeAudio = audio;
     audio.addEventListener('ended', () => {
       customAudioAvailable[fileKey] = true;
-      if (fallbackPhrases.length > 1 && token === lastSpeakToken) {
-        speakArabic(fallbackPhrases[fallbackPhrases.length - 1], onStatus);
+      if (fallbackPhrases.length > 1) {
+        speakArabic(fallbackPhrases[fallbackPhrases.length - 1]);
       }
     }, { once: true });
     audio.addEventListener('error', () => {
       customAudioAvailable[fileKey] = false;
       activeAudio = null;
-      speakSequence(fallbackPhrases, onStatus);
+      speakSequence(fallbackPhrases);
     }, { once: true });
     audio.play().catch(() => {
       customAudioAvailable[fileKey] = false;
       activeAudio = null;
-      speakSequence(fallbackPhrases, onStatus);
+      speakSequence(fallbackPhrases);
     });
   }
 
@@ -230,7 +184,7 @@ const SoundManager = (() => {
     const arVoice = getArabicVoice();
     return {
       supported,
-      voiceName: arVoice ? `${arVoice.name} (${arVoice.lang})` : 'البديل الصوتي العربي التلقائي (ar)',
+      voiceName: arVoice ? `${arVoice.name} (${arVoice.lang})` : 'الصوت الافتراضي للنظام (ar-SA)',
       enabled
     };
   }
