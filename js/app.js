@@ -17,6 +17,8 @@
     lam: 'المرحلة 4: الشمسية والقمرية',
     stage5: 'المرحلة 5: التنوين والتاء',
     stage6: 'المرحلة 6: القراءة والإملاء والقواعد',
+    stage7: 'المرحلة 7: تركيب الكلمات',
+    stage8: 'المرحلة 8: الضمائر والأضداد وأقسام الكلمة',
     board: 'سبورة الحروف'
   };
 
@@ -81,12 +83,15 @@
     lamFilter: 'all',
     stage5Filter: 'all',
     stage6Filter: 'all',
+    stage8Filter: 'all',
     currentHarakatList: [], currentHarakatIdx: 0,
     currentShapeList: [], currentShapeIdx: 0,
     currentShaddahList: [], currentShaddahIdx: 0,
     currentLamList: [], currentLamIdx: 0,
     currentStage5List: [], currentStage5Idx: 0,
     currentStage6List: [], currentStage6Idx: 0,
+    currentStage7List: [], currentStage7Idx: 0, pickedLetters: [],
+    currentStage8List: [], currentStage8Idx: 0,
     solvedCurrent: false,
     selectedBoardLetter: LETTERS_DATA[0],
     deferredInstallPrompt: null
@@ -122,6 +127,8 @@
       lam: document.getElementById('section-lam'),
       stage5: document.getElementById('section-stage5'),
       stage6: document.getElementById('section-stage6'),
+      stage7: document.getElementById('section-stage7'),
+      stage8: document.getElementById('section-stage8'),
       board: document.getElementById('section-board')
     },
     hFilterBtns: document.querySelectorAll('[data-hfilter]'),
@@ -592,18 +599,18 @@
 
   // ==================== Drag & Click ====================
   function attachDragAndClick(tileEl, value, dropSlotEl, onSelect) {
-    let dragging = false, moved = false, ghost = null, startX = 0, startY = 0;
+    let dragging = false, moved = false, ghost = null, startX = 0, startY = 0, handled = false;
 
     tileEl.addEventListener('pointerdown', (e) => {
-      if (state.solvedCurrent) return;
-      e.preventDefault();
+      if (state.solvedCurrent || tileEl.classList.contains('used')) return;
+      handled = false;
       dragging = true; moved = false; startX = e.clientX; startY = e.clientY;
-      tileEl.setPointerCapture(e.pointerId);
+      try { tileEl.setPointerCapture(e.pointerId); } catch (err) {}
     });
 
     tileEl.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8 && !moved) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12 && !moved) {
         moved = true;
         ghost = document.createElement('div');
         ghost.className = 'drag-ghost';
@@ -614,7 +621,7 @@
         ghost.style.left = `${e.clientX}px`;
         ghost.style.top = `${e.clientY}px`;
         const rect = dropSlotEl.getBoundingClientRect();
-        dropSlotEl.classList.toggle('drag-over', e.clientX >= rect.left - 25 && e.clientX <= rect.right + 25 && e.clientY >= rect.top - 25 && e.clientY <= rect.bottom + 25);
+        dropSlotEl.classList.toggle('drag-over', e.clientX >= rect.left - 30 && e.clientX <= rect.right + 30 && e.clientY >= rect.top - 30 && e.clientY <= rect.bottom + 30);
       }
     });
 
@@ -624,10 +631,12 @@
       if (dropSlotEl) dropSlotEl.classList.remove('drag-over');
       if (ghost) { ghost.remove(); ghost = null; }
       if (!moved) {
+        handled = true;
         onSelect(value, tileEl);
       } else if (dropSlotEl) {
         const rect = dropSlotEl.getBoundingClientRect();
-        if (e.clientX >= rect.left - 30 && e.clientX <= rect.right + 30 && e.clientY >= rect.top - 30 && e.clientY <= rect.bottom + 30) {
+        if (e.clientX >= rect.left - 36 && e.clientX <= rect.right + 36 && e.clientY >= rect.top - 36 && e.clientY <= rect.bottom + 36) {
+          handled = true;
           onSelect(value, tileEl);
         }
       }
@@ -635,6 +644,11 @@
 
     tileEl.addEventListener('pointerup', cleanup);
     tileEl.addEventListener('pointercancel', cleanup);
+    tileEl.addEventListener('click', () => {
+      if (state.solvedCurrent || tileEl.classList.contains('used') || handled) return;
+      handled = true;
+      onSelect(value, tileEl);
+    });
   }
 
   function populateLetterSelects() {
@@ -1000,38 +1014,35 @@
   els.hFilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.harakatFilter = btn.dataset.hfilter; els.hFilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildHarakatList(); }));
   els.hLetterSelect.addEventListener('change', () => { state.harakatLetter = els.hLetterSelect.value; rebuildHarakatList(); });
   els.hNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentHarakatIdx = (state.currentHarakatIdx + 1) % state.currentHarakatList.length; renderHarakatExercise(); });
-  els.hListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentHarakatList[state.currentHarakatIdx].word));
+  els.hListenBtn.addEventListener('click', () => triggerListenWithFeedback(els.hListenBtn, state.currentHarakatList[state.currentHarakatIdx].word));
   els.hHintBtn.addEventListener('click', () => { els.hFeedback.className = 'feedback-box hint'; els.hFeedback.textContent = `💡 تلميح: ${state.currentHarakatList[state.currentHarakatIdx].hint}`; });
 
   els.sFilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.shapeFilter = btn.dataset.sfilter; els.sFilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildShapeList(); }));
   els.sLetterSelect.addEventListener('change', () => { state.shapeLetter = els.sLetterSelect.value; rebuildShapeList(); });
   els.sNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentShapeIdx = (state.currentShapeIdx + 1) % state.currentShapeList.length; renderShapeExercise(); });
-  els.sListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentShapeList[state.currentShapeIdx].word));
+  els.sListenBtn.addEventListener('click', () => triggerListenWithFeedback(els.sListenBtn, state.currentShapeList[state.currentShapeIdx].word));
   els.sHintBtn.addEventListener('click', () => { els.sFeedback.className = 'feedback-box hint'; els.sFeedback.textContent = `💡 تلميح: ${state.currentShapeList[state.currentShapeIdx].hint}`; });
 
   els.shNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentShaddahIdx = (state.currentShaddahIdx + 1) % state.currentShaddahList.length; renderShaddahExercise(); });
-  els.shListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentShaddahList[state.currentShaddahIdx].word));
+  els.shListenBtn.addEventListener('click', () => triggerListenWithFeedback(els.shListenBtn, state.currentShaddahList[state.currentShaddahIdx].word));
   els.shHintBtn.addEventListener('click', () => { els.shFeedback.className = 'feedback-box hint'; els.shFeedback.textContent = `💡 تلميح: ${state.currentShaddahList[state.currentShaddahIdx].hint}`; });
   els.shSpeakLessonBtn.addEventListener('click', () => SoundManager.speakArabic('الشدة تعني أن الحرف مكرر مرتين، الأول ساكن والثاني متحرك، فندمجهما معاً ونشد عليه في النطق، مثل قِطَّة وتُفَّاح'));
 
   els.lFilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.lamFilter = btn.dataset.lfilter; els.lFilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildLamList(); }));
   els.lNextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentLamIdx = (state.currentLamIdx + 1) % state.currentLamList.length; renderLamExercise(); });
-  els.lListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentLamList[state.currentLamIdx].word));
+  els.lListenBtn.addEventListener('click', () => triggerListenWithFeedback(els.lListenBtn, state.currentLamList[state.currentLamIdx].word));
   els.lHintBtn.addEventListener('click', () => { els.lFeedback.className = 'feedback-box hint'; els.lFeedback.textContent = `💡 تلميح: ${state.currentLamList[state.currentLamIdx].hint}`; });
   els.lSpeakLessonBtn.addEventListener('click', () => SoundManager.speakArabic('اللام الشمسية تُكتب ولا تُنطق والحرف بعدها مشدد مثل الشَّمس. واللام القمرية تُكتب وتُنطق وعليها سكون مثل الْقمر'));
 
   els.s5FilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.stage5Filter = btn.dataset.s5filter; els.s5FilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildStage5List(); }));
   els.s5NextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentStage5Idx = (state.currentStage5Idx + 1) % state.currentStage5List.length; renderStage5Exercise(); });
-  els.s5ListenBtn.addEventListener('click', () => SoundManager.speakArabic(state.currentStage5List[state.currentStage5Idx].word));
+  els.s5ListenBtn.addEventListener('click', () => triggerListenWithFeedback(els.s5ListenBtn, state.currentStage5List[state.currentStage5Idx].word));
   els.s5HintBtn.addEventListener('click', () => { els.s5Feedback.className = 'feedback-box hint'; els.s5Feedback.textContent = `💡 تلميح: ${state.currentStage5List[state.currentStage5Idx].hint}`; });
   els.s5SpeakLessonBtn.addEventListener('click', () => SoundManager.speakArabic('التنوين نون ساكنة ننطقها في آخر الاسم ولا نكتبها، مثل كتاباً وقلمٌ وبيتٍ. والتاء المربوطة ننطقها هاء عند الوقف وتاء عند الحركة مثل شجرة'));
 
   els.s6FilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.stage6Filter = btn.dataset.s6filter; els.s6FilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildStage6List(); }));
   els.s6NextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentStage6Idx = (state.currentStage6Idx + 1) % state.currentStage6List.length; renderStage6Exercise(); });
-  els.s6ListenBtn.addEventListener('click', () => {
-    const ex = state.currentStage6List[state.currentStage6Idx];
-    SoundManager.speakArabic(ex.word);
-  });
+  els.s6ListenBtn.addEventListener('click', () => triggerListenWithFeedback(els.s6ListenBtn, state.currentStage6List[state.currentStage6Idx].word));
   els.s6HintBtn.addEventListener('click', () => { els.s6Feedback.className = 'feedback-box hint'; els.s6Feedback.textContent = `💡 تلميح: ${state.currentStage6List[state.currentStage6Idx].hint}`; });
 
   els.soundBtn.addEventListener('click', () => {
@@ -1042,7 +1053,23 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=5.0').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=6.2').then((reg) => {
+        if (reg.waiting) { waitingWorker = reg.waiting; if (updateBanner) updateBanner.classList.remove('hidden'); }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorker = nw;
+              if (updateBanner) updateBanner.classList.remove('hidden');
+            }
+          });
+        });
+      }).catch(() => {});
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) { refreshing = true; window.location.reload(); }
+      });
     });
   }
 
@@ -1054,6 +1081,8 @@
   rebuildLamList();
   rebuildStage5List();
   rebuildStage6List();
+  rebuildStage7List();
+  rebuildStage8List();
   renderBoard();
 
   if (state.studentName) {
@@ -1062,4 +1091,137 @@
     updateStatsUI();
     openAuthModal(false);
   }
+
+  // إشعار التحديث التلقائي لتطبيق PWA
+  let waitingWorker = null;
+  const updateBanner = document.getElementById('update-banner');
+  const applyUpdateBtn = document.getElementById('apply-update-btn');
+  if (applyUpdateBtn) {
+    applyUpdateBtn.addEventListener('click', () => {
+      if (waitingWorker) {
+        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        window.location.reload();
+      }
+    });
+  }
+
+  function triggerListenWithFeedback(btn, text) {
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.textContent = '🔊 جاري النطق...';
+    SoundManager.speakArabic(text, (status) => {
+      if (status === 'done') btn.textContent = orig;
+    });
+    setTimeout(() => { btn.textContent = orig; }, 2200);
+  }
+
+  // ==================== المرحلة 7: تركيب الكلمات ====================
+  const s7Badge = document.getElementById('s7-badge');
+  const s7Emoji = document.getElementById('s7-emoji');
+  const s7Builder = document.getElementById('s7-word-builder');
+  const s7Options = document.getElementById('s7-options');
+  const s7Feedback = document.getElementById('s7-feedback');
+  const s7NextBtn = document.getElementById('s7-next-btn');
+  const s7ListenBtn = document.getElementById('s7-listen-btn');
+  const s7ClearBtn = document.getElementById('s7-clear-btn');
+  const s7HintBtn = document.getElementById('s7-hint-btn');
+
+  function rebuildStage7List() {
+    state.currentStage7List = shuffle(STAGE7_EXERCISES);
+    state.currentStage7Idx = 0;
+    renderStage7Exercise();
+  }
+
+  function renderStage7Exercise() {
+    const ex = state.currentStage7List[state.currentStage7Idx];
+    state.solvedCurrent = false;
+    state.pickedLetters = [];
+    s7Badge.textContent = `كلمة ${state.currentStage7Idx + 1} من ${state.currentStage7List.length} • تركيب الكلمات`;
+    CartoonRenderer.renderInto(s7Emoji, ex.emoji, ex.word);
+    s7Feedback.className = 'feedback-box'; s7Feedback.textContent = ''; s7NextBtn.classList.add('hidden');
+    s7Builder.className = 'word-builder';
+    s7Builder.textContent = 'ـ ـ ـ';
+
+    s7Options.replaceChildren();
+    shuffle(ex.letters).forEach(ch => {
+      const tile = document.createElement('button');
+      tile.type = 'button'; tile.className = 'drag-tile'; tile.textContent = ch;
+      tile.addEventListener('click', () => {
+        if (state.solvedCurrent) return;
+        SoundManager.playClick();
+        state.pickedLetters.push(ch);
+        tile.classList.add('used');
+        s7Builder.textContent = state.pickedLetters.join(' ');
+        if (state.pickedLetters.length === ex.letters.length) {
+          if (state.pickedLetters.join('') === ex.letters.join('')) {
+            state.solvedCurrent = true;
+            s7Builder.classList.add('solved');
+            s7Builder.textContent = ex.word;
+            s7NextBtn.classList.remove('hidden');
+            celebrateCorrect(s7Feedback, ex.word, ex.word);
+          } else {
+            handleWrongAttempt(s7Feedback, 'جرّب الضغط على «مسح» ورتّب الحروف من جديد', tile, s7Builder);
+          }
+        }
+      });
+      s7Options.appendChild(tile);
+    });
+  }
+
+  s7ClearBtn.addEventListener('click', () => { SoundManager.playClick(); renderStage7Exercise(); });
+  s7NextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentStage7Idx = (state.currentStage7Idx + 1) % state.currentStage7List.length; renderStage7Exercise(); });
+  s7ListenBtn.addEventListener('click', () => triggerListenWithFeedback(s7ListenBtn, state.currentStage7List[state.currentStage7Idx].word));
+  s7HintBtn.addEventListener('click', () => { s7Feedback.className = 'feedback-box hint'; s7Feedback.textContent = `💡 تلميح: ${state.currentStage7List[state.currentStage7Idx].hint}`; });
+
+  // ==================== المرحلة 8: الضمائر، حروف الجر، الأضداد، أقسام الكلمة ====================
+  const s8FilterBtns = document.querySelectorAll('[data-s8filter]');
+  const s8Badge = document.getElementById('s8-badge');
+  const s8Emoji = document.getElementById('s8-emoji');
+  const s8Prompt = document.getElementById('s8-prompt');
+  const s8Builder = document.getElementById('s8-word-builder');
+  const s8Options = document.getElementById('s8-options');
+  const s8Feedback = document.getElementById('s8-feedback');
+  const s8NextBtn = document.getElementById('s8-next-btn');
+  const s8ListenBtn = document.getElementById('s8-listen-btn');
+  const s8HintBtn = document.getElementById('s8-hint-btn');
+
+  function rebuildStage8List() {
+    let list = STAGE8_EXERCISES.filter(ex => state.stage8Filter === 'all' || ex.topic === state.stage8Filter);
+    if (list.length === 0) list = [...STAGE8_EXERCISES];
+    state.currentStage8List = shuffle(list); state.currentStage8Idx = 0; renderStage8Exercise();
+  }
+
+  function renderStage8Exercise() {
+    const ex = state.currentStage8List[state.currentStage8Idx];
+    state.solvedCurrent = false;
+    s8Badge.textContent = `تمرين ${state.currentStage8Idx + 1} من ${state.currentStage8List.length} • ${ex.type}`;
+    CartoonRenderer.renderInto(s8Emoji, ex.emoji, ex.word);
+    s8Prompt.textContent = ex.prompt;
+    s8Feedback.className = 'feedback-box'; s8Feedback.textContent = ''; s8NextBtn.classList.add('hidden');
+    s8Builder.className = 'word-builder sentence-mode';
+    s8Builder.textContent = ex.word;
+
+    s8Options.replaceChildren();
+    shuffle(ex.options).forEach(opt => {
+      const tile = document.createElement('button');
+      tile.type = 'button'; tile.className = 'drag-tile skill-choice'; tile.textContent = opt;
+      attachDragAndClick(tile, opt, s8Builder, (chosen, tileRef) => {
+        if (state.solvedCurrent) return;
+        if (chosen === ex.correct) {
+          state.solvedCurrent = true; s8Builder.classList.add('solved'); tileRef.classList.add('used'); s8NextBtn.classList.remove('hidden');
+          celebrateCorrect(s8Feedback, `${ex.word} — ${ex.type}`, ex.word);
+        } else {
+          handleWrongAttempt(s8Feedback, 'راجع التلميح أو استمع للجملة', tileRef, s8Builder);
+        }
+      });
+      s8Options.appendChild(tile);
+    });
+  }
+
+  s8FilterBtns.forEach(btn => btn.addEventListener('click', () => { SoundManager.playClick(); state.stage8Filter = btn.dataset.s8filter; s8FilterBtns.forEach(b => b.classList.toggle('active', b === btn)); rebuildStage8List(); }));
+  s8NextBtn.addEventListener('click', () => { SoundManager.playClick(); state.currentStage8Idx = (state.currentStage8Idx + 1) % state.currentStage8List.length; renderStage8Exercise(); });
+  s8ListenBtn.addEventListener('click', () => triggerListenWithFeedback(s8ListenBtn, state.currentStage8List[state.currentStage8Idx].word));
+  s8HintBtn.addEventListener('click', () => { s8Feedback.className = 'feedback-box hint'; s8Feedback.textContent = `💡 تلميح: ${state.currentStage8List[state.currentStage8Idx].hint}`; });
+
 })();

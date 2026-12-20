@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' https://translate.google.com; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';" />
   <title>تعلم العربية مع المس نسرين</title>
-  <meta name="description" content="تعلم العربية مع المس نسرين — تطبيق تفاعلي شامل لجميع مهارات اللغة العربية للأطفال بالصوت والصورة الكرتونية مع لوحة تحكم للمعلمة." />
+  <meta name="description" content="تعلم العربية مع المس نسرين — تطبيق تفاعلي شامل لجميع مهارات اللغة العربية للأطفال بالصوت والصورة الكرتونية مع لوحة تحكم وإشعارات تحديث." />
   <meta name="theme-color" content="#6366f1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -13,10 +13,16 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=5.0" />
+  <link rel="stylesheet" href="css/style.css?v=6.2" />
 </head>
 <body data-theme="harakat">
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- شريط إشعار التحديث التلقائي عند توفر نسخة جديدة -->
+  <div class="update-banner hidden" id="update-banner" role="alert">
+    <span>✨ يتوفر تحديث جديد لتطبيق <strong>تعلم العربية مع المس نسرين</strong>!</span>
+    <button type="button" class="update-now-btn" id="apply-update-btn">🔄 تحديث التطبيق الآن</button>
+  </div>
 
   <header class="app-header">
     <div class="welcome-strip" role="banner">
@@ -70,6 +76,14 @@
       <button type="button" class="tab-btn" data-tab="stage6">
         <span class="stage-level">المرحلة 6 • شامل</span>
         <span>📖 القراءة والإملاء</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="stage7">
+        <span class="stage-level">المرحلة 7 • إبداع</span>
+        <span>🧩 تركيب الكلمات</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="stage8">
+        <span class="stage-level">المرحلة 8 • نحوي</span>
+        <span>🌿 الضمائر والأضداد</span>
       </button>
       <button type="button" class="tab-btn" data-tab="board">
         <span class="stage-level">مرجع المعلمة</span>
@@ -145,7 +159,7 @@
           <button type="button" class="action-chip" id="sh-speak-lesson-btn">🔊 استمع للشرح</button>
         </div>
         <p class="lesson-text">
-          الشدّة (ـّ) مثل «التوأم»! عندما يأتي حرفان متشابهان معاً — <strong>الأول ساكن (ـْ) والثاني متحرك</strong> — ندمجهما في حرف واحد ونضع فوقه <strong>شدّة (ـّ)</strong>. عند النطق نقف لحظة خفيفة على الحرف ثم ننطقه بقوة مع حركته.
+          الشدّة (ـّ) مثل «التوأم»! عندما يأتي حرفان متشابهان معاً — <strong>الأول ساكن (ـْ) والثاني متحرك</strong> — ندمجهما في حرف واحد ونضع فوقه <strong>شدّة (ـّ)</strong>.
         </p>
         <div class="shaddah-demo-grid">
           <button type="button" class="demo-btn" data-speak="قِطَّة"><div class="demo-word">🐱 قِطَّة</div><div class="demo-sub">أصلها: قِطْ + طَة = طَّ</div></button>
@@ -276,7 +290,7 @@
       </div>
     </section>
 
-    <!-- المرحلة 6: القراءة والفهم والإملاء والقواعد -->
+    <!-- المرحلة 6 -->
     <section id="section-stage6" class="hidden" aria-label="المرحلة السادسة: مهارات القراءة والإملاء والقواعد">
       <div class="filters-card">
         <div class="filter-pills">
@@ -303,6 +317,54 @@
       </div>
     </section>
 
+    <!-- المرحلة 7: تركيب الكلمات من الحروف -->
+    <section id="section-stage7" class="hidden" aria-label="المرحلة السابعة: تركيب الكلمات">
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="badge-info" id="s7-badge">تركيب الكلمات</span>
+          <div class="stage-actions">
+            <button type="button" class="action-chip" id="s7-listen-btn">🔊 استمع للكلمة</button>
+            <button type="button" class="action-chip" id="s7-clear-btn">↩️ مسح</button>
+            <button type="button" class="action-chip" id="s7-hint-btn">💡 تلميح</button>
+          </div>
+        </div>
+        <div class="word-visual" id="s7-emoji"></div>
+        <p class="instruction-text">اضغط على الحروف بالترتيب الصحيح لتكوين الكلمة:</p>
+        <div class="word-builder" id="s7-word-builder"></div>
+        <div class="options-grid" id="s7-options"></div>
+        <div class="feedback-box" id="s7-feedback" aria-live="polite"></div>
+        <button type="button" class="next-btn hidden" id="s7-next-btn">الكلمة التالية ⬅️</button>
+      </div>
+    </section>
+
+    <!-- المرحلة 8: الضمائر، حروف الجر، الأضداد، وأقسام الكلمة -->
+    <section id="section-stage8" class="hidden" aria-label="المرحلة الثامنة: الضمائر وحروف الجر والأضداد وأقسام الكلمة">
+      <div class="filters-card">
+        <div class="filter-pills">
+          <button type="button" class="pill-btn active" data-s8filter="all">الكل (20 تمريناً)</button>
+          <button type="button" class="pill-btn" data-s8filter="pronouns">👤 الضمائر</button>
+          <button type="button" class="pill-btn" data-s8filter="prepositions">🔗 حروف الجر</button>
+          <button type="button" class="pill-btn" data-s8filter="opposites">⚖️ الأضداد</button>
+          <button type="button" class="pill-btn" data-s8filter="pos">🏷️ أقسام الكلمة</button>
+        </div>
+      </div>
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="badge-info" id="s8-badge">تمرين</span>
+          <div class="stage-actions">
+            <button type="button" class="action-chip" id="s8-listen-btn">🔊 استمع للجملة</button>
+            <button type="button" class="action-chip" id="s8-hint-btn">💡 تلميح</button>
+          </div>
+        </div>
+        <div class="word-visual" id="s8-emoji"></div>
+        <p class="instruction-text" id="s8-prompt">اختر الإجابة الصحيحة:</p>
+        <div class="word-builder sentence-mode" id="s8-word-builder"></div>
+        <div class="options-grid" id="s8-options"></div>
+        <div class="feedback-box" id="s8-feedback" aria-live="polite"></div>
+        <button type="button" class="next-btn hidden" id="s8-next-btn">التمرين التالي ⬅️</button>
+      </div>
+    </section>
+
     <!-- سبورة المعلمة -->
     <section id="section-board" class="hidden" aria-label="سبورة الحروف للمعلمة">
       <div class="board-grid" id="board-letters-grid"></div>
@@ -318,8 +380,6 @@
         <button type="button" class="admin-tab-btn active" id="auth-tab-quick">👤 دخول سريع باسم الطالب</button>
         <button type="button" class="admin-tab-btn" id="auth-tab-login">🔐 دخول بحساب (معلمة / طالب)</button>
       </div>
-
-      <!-- تبويب الدخول السريع للطفل -->
       <div id="auth-quick-pane">
         <p class="modal-desc">اكتب اسمك يا بطل لنشجّعك باسمك ونحفظ نجومك:</p>
         <form class="name-form" id="student-name-form">
@@ -331,8 +391,6 @@
           <div class="saved-students-list" id="saved-students-list"></div>
         </div>
       </div>
-
-      <!-- تبويب الدخول باسم مستخدم وكلمة مرور -->
       <div id="auth-login-pane" class="hidden">
         <p class="modal-desc">سجّل الدخول بحساب المعلمة (للتحكم) أو بحساب تدريبات طالب:</p>
         <form class="admin-form-grid" id="account-login-form">
@@ -342,7 +400,6 @@
         </form>
         <div class="status-err hidden" id="login-error-msg"></div>
       </div>
-
       <div class="modal-actions">
         <button type="button" class="secondary-btn hidden" id="close-auth-modal-btn">إغلاق</button>
       </div>
@@ -356,14 +413,11 @@
         <h2 class="modal-title" id="admin-modal-title">⚙️ لوحة تحكم المس نسرين (المدير الأساسي)</h2>
         <button type="button" class="secondary-btn" id="close-admin-btn">إغلاق ✖️</button>
       </div>
-
       <div class="admin-tabs">
         <button type="button" class="admin-tab-btn active" data-admintab="accounts">👥 إدارة الحسابات</button>
         <button type="button" class="admin-tab-btn" data-admintab="progress">📊 تقارير الطلاب</button>
         <button type="button" class="admin-tab-btn" data-admintab="audio">🔊 فحص الصوتيات</button>
       </div>
-
-      <!-- 1. إدارة الحسابات -->
       <div id="admin-pane-accounts">
         <p class="modal-desc">إنشاء حساب جديد للتدريبات فقط (لا يرى لوحة التحكم ولا يستطيع تعديل الإعدادات):</p>
         <form class="admin-form-grid" id="create-account-form">
@@ -374,51 +428,25 @@
         </form>
         <div class="status-ok hidden" id="create-acc-status"></div>
         <table class="admin-table">
-          <thead>
-            <tr>
-              <th>الاسم</th>
-              <th>اسم المستخدم</th>
-              <th>الصلاحية</th>
-              <th>النجوم</th>
-              <th>إجراء</th>
-            </tr>
-          </thead>
+          <thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الصلاحية</th><th>النجوم</th><th>إجراء</th></tr></thead>
           <tbody id="admin-accounts-tbody"></tbody>
         </table>
       </div>
-
-      <!-- 2. تقارير الطلاب -->
       <div id="admin-pane-progress" class="hidden">
         <p class="modal-desc">متابعة تقدّم جميع الطلاب المسجّلين ونسخ تقرير جاهز لإرساله لولي الأمر:</p>
         <table class="admin-table">
-          <thead>
-            <tr>
-              <th>الطالب</th>
-              <th>النجوم</th>
-              <th>آخر مرحلة</th>
-              <th>تقرير لولي الأمر</th>
-            </tr>
-          </thead>
+          <thead><tr><th>الطالب</th><th>النجوم</th><th>آخر مرحلة</th><th>تقرير لولي الأمر</th></tr></thead>
           <tbody id="admin-progress-tbody"></tbody>
         </table>
         <div class="status-ok hidden" id="report-copy-status"></div>
       </div>
-
-      <!-- 3. فحص الصوتيات -->
       <div id="admin-pane-audio" class="hidden">
         <p class="modal-desc" id="audio-diag-summary"></p>
         <div class="lam-examples-row">
           <button type="button" class="primary-btn" id="test-all-audio-btn">🔊 تجربة نطق عينة من كل المراحل</button>
         </div>
         <table class="admin-table">
-          <thead>
-            <tr>
-              <th>المرحلة</th>
-              <th>عدد التمارين</th>
-              <th>كلمة للتجربة</th>
-              <th>اختبار النطق</th>
-            </tr>
-          </thead>
+          <thead><tr><th>المرحلة</th><th>عدد التمارين</th><th>كلمة للتجربة</th><th>اختبار النطق</th></tr></thead>
           <tbody id="admin-audio-tbody"></tbody>
         </table>
       </div>
@@ -463,13 +491,15 @@
     </div>
   </div>
 
-  <script src="js/data-letters.js?v=5.0"></script>
-  <script src="js/data-harakat.js?v=5.0"></script>
-  <script src="js/data-stages.js?v=5.0"></script>
-  <script src="js/data-stage5.js?v=5.0"></script>
-  <script src="js/data-stage6.js?v=5.0"></script>
-  <script src="js/cartoons.js?v=5.0"></script>
-  <script src="js/sound.js?v=5.0"></script>
-  <script src="js/app.js?v=5.0"></script>
+  <script src="js/data-letters.js?v=6.2"></script>
+  <script src="js/data-harakat.js?v=6.2"></script>
+  <script src="js/data-stages.js?v=6.2"></script>
+  <script src="js/data-stage5.js?v=6.2"></script>
+  <script src="js/data-stage6.js?v=6.2"></script>
+  <script src="js/data-stage7.js?v=6.2"></script>
+  <script src="js/data-stage8.js?v=6.2"></script>
+  <script src="js/cartoons.js?v=6.2"></script>
+  <script src="js/sound.js?v=6.2"></script>
+  <script src="js/app.js?v=6.2"></script>
 </body>
 </html>
