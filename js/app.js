@@ -1051,17 +1051,40 @@
     els.soundBtn.title = on ? 'كتم الصوت' : 'تشغيل الصوت';
   });
 
+  const APP_VERSION = '6.3';
+  let swRegistration = null;
+
+  function showUpdateNotice(worker, labelText) {
+    waitingWorker = worker || null;
+    if (!updateBanner) return;
+    const span = updateBanner.querySelector('span');
+    if (span && labelText) span.textContent = labelText;
+    updateBanner.classList.remove('hidden');
+  }
+
+  async function checkRemoteVersion() {
+    try {
+      const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.version && String(data.version) !== APP_VERSION) {
+        showUpdateNotice(waitingWorker, `✨ يتوفر تحديث جديد (${data.version}) لتطبيق تعلم العربية مع المس نسرين!`);
+      }
+    } catch (e) {}
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=6.2').then((reg) => {
-        if (reg.waiting) { waitingWorker = reg.waiting; if (updateBanner) updateBanner.classList.remove('hidden'); }
+      navigator.serviceWorker.register('./sw.js?v=6.3').then((reg) => {
+        swRegistration = reg;
+        reg.update().catch(() => {});
+        if (reg.waiting) showUpdateNotice(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              waitingWorker = nw;
-              if (updateBanner) updateBanner.classList.remove('hidden');
+              showUpdateNotice(nw);
             }
           });
         });
@@ -1070,6 +1093,11 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!refreshing) { refreshing = true; window.location.reload(); }
       });
+      checkRemoteVersion();
+      setInterval(() => {
+        if (swRegistration) swRegistration.update().catch(() => {});
+        checkRemoteVersion();
+      }, 15 * 60 * 1000);
     });
   }
 
@@ -1097,12 +1125,19 @@
   const updateBanner = document.getElementById('update-banner');
   const applyUpdateBtn = document.getElementById('apply-update-btn');
   if (applyUpdateBtn) {
-    applyUpdateBtn.addEventListener('click', () => {
+    applyUpdateBtn.addEventListener('click', async () => {
+      applyUpdateBtn.disabled = true;
+      applyUpdateBtn.textContent = '⏳ جاري التحديث...';
       if (waitingWorker) {
         waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-      } else {
-        window.location.reload();
       }
+      if ('caches' in window) {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        } catch (e) {}
+      }
+      setTimeout(() => window.location.reload(), 350);
     });
   }
 
